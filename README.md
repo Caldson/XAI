@@ -58,13 +58,30 @@ npm install
 npm start
 ```
 
-Desktop 是浅色客户端，默认启用全部工具；支持引用文件、工作区文件夹、多会话和权限档位（只读 / 安全读写 / 读写 / 安全完全 / 完全）。本地模型与外部模型免费；云端 `xai.caldson.us.ci/v1/` 需要 VTX 登录或 API Key。
+Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 Tools 开关，工具默认全部启用**。支持：
 
-## 云端 API 与计费
+- 引用本地文件（工作区内）
+- 添加 / 切换工作区文件夹
+- 新对话与多会话
+- 五种权限档位：
+  - 只读（`read-only`）：只读、搜索、获取网页；不能写文件，不能运行命令
+  - 安全读写（`sandbox-workspace-access`）：仅工作区读写；运行命令需确认
+  - 读写（`workspace-access`，默认）：仅工作区读写；可运行命令
+  - 安全完全（`sandbox-full-access`）：任意路径读写；运行命令需确认
+  - 完全（`full-access`）：任意路径读写；可运行命令
+- 左下角云端登录：登录 VTX 后可直接使用 `https://xai.caldson.us.ci/v1/`；未登录时可在 Vitual XRing 创建 API Key，粘贴到 Desktop 或控制台使用
+- 消费预算：显示 VTX 余额、今日消费、每日预算，支持设置每日/每周/每月预算
+
+本地与外部模型免费；云端 `xai.caldson.us.ci/v1/` 才扣 VTX。
+
+## 云端 API、控制台与计费
 
 - Base URL：`https://xai.caldson.us.ci/v1/`
-- 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。
+- 控制台：`https://xai.caldson.us.ci/index.html`（Vitual XRing 的 `xai.html` 会直接跳转到此页面）
+- 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/撤销。
 - OpenAI Chat Completions、Anthropic Messages 均可用，支持内置 `web-search`、`web-fetch` 工具。
+- 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 API 消费记录、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建 API Key；查看 API 文档；设置每日/每周/每月预算。
+- 云端模型会自动读取当前余额、今日/30 天/累计消费与预算，因此可以回答“我余额多少、预算用了多少”等问题。
 - 计费时段按 Asia/Shanghai：
   - 峰：周一~周五 09:00–12:59、16:00–17:59，价格 ×2
   - 谷：其余时间（含周末全天），价格 ×1

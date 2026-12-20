@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XAI · XRing AI</title>
+<style>
+:root{--bg:#f7f8fa;--panel:#fff;--line:#e8eaef;--text:#16181d;--muted:#6d7280;--accent:#2563eb;--accent-soft:#eff4ff;--green:#15803d;--red:#dc2626;--amber:#b45309}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;font-size:14px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.top{height:56px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 22px;gap:18px;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;letter-spacing:-.02em}.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#111827,#2563eb);color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px}
+.top nav{display:flex;gap:4px;margin-left:10px}.top nav a{padding:7px 12px;border-radius:8px;color:#444a57;font-size:13px}.top nav a:hover{background:#f3f4f6;text-decoration:none}
+.spacer{flex:1}.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.avatar{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:12px}
+.wrap{max-width:1140px;margin:0 auto;padding:26px 22px 60px}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:20px}
+.hero h1{margin:0 0 6px;font-size:25px;letter-spacing:-.03em}.hero p{margin:0;color:var(--muted);font-size:13px}
+.hero .actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:8px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{border-color:#c9ced8;text-decoration:none}button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.primary:hover,.btn.primary:hover{background:#1d4ed8}button.danger{color:var(--red);border-color:#fecaca}button:disabled{opacity:.5;cursor:not-allowed}
+button.small{padding:5px 9px;font-size:12px;border-radius:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.grid{display:grid;gap:14px}.g5{grid-template-columns:repeat(5,1fr)}.g2{grid-template-columns:1.35fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:900px){.g5{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.g3{grid-template-columns:1fr}}
+.stat{padding:16px 16px 14px}.stat .label{font-size:12px;color:var(--muted);margin-bottom:8px}.stat .value{font-size:24px;font-weight:750;letter-spacing:-.03em}.stat .sub{font-size:11px;color:var(--muted);margin-top:5px}
+.panel{padding:18px}.panel h2{font-size:15px;margin:0 0 4px}.panel .desc{color:var(--muted);font-size:12px;margin:0 0 14px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:flex;background:#f1f3f6;border-radius:9px;padding:3px;gap:2px}.seg button{border:0;background:transparent;padding:5px 10px;font-size:12px;border-radius:7px}.seg button.on{background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.08);font-weight:650}
+input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--text);outline:none}input:focus,select:focus{border-color:#93b4fb;box-shadow:0 0 0 3px #2563eb14}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}.table-wrap table{width:100%;border-collapse:collapse;font-size:12.5px}.table-wrap th{text-align:left;background:#fafbfc;color:var(--muted);font-weight:600;padding:9px 12px;white-space:nowrap}.table-wrap td{padding:9px 12px;border-top:1px solid #f0f1f4;white-space:nowrap}.table-wrap tr:hover td{background:#fafbff}
+.muted{color:var(--muted)}.empty{padding:36px 16px;text-align:center;color:var(--muted);font-size:13px}
+.bars{height:150px;display:flex;align-items:flex-end;gap:6px;padding:8px 4px 0}.bar{flex:1;min-width:6px;background:linear-gradient(180deg,#93b4fb,#2563eb);border-radius:5px 5px 2px 2px;min-height:2px;position:relative}.bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#111827;color:#fff;font-size:10px;padding:4px 6px;border-radius:5px;white-space:nowrap;z-index:5}
+.bar-labels{display:flex;gap:6px;padding:4px 4px 0;color:var(--muted);font-size:10px}.bar-labels span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.budget-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}.budget-row label{width:42px;font-size:12px;color:var(--muted)}.budget-row .unit{font-size:12px;color:var(--muted);width:37px}
+.keyrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0f1f4}.keyrow:first-child{border-top:0}.keyrow .name{font-weight:600;font-size:13px}.keyrow .meta{font-size:11px;color:var(--muted);margin-top:2px}.keyrow code{background:#f4f5f7;border-radius:6px;padding:3px 6px;font-size:12px}
+.alert{padding:10px 12px;border-radius:10px;font-size:12.5px;margin:10px 0;border:1px solid #fde68a;background:#fffbeb;color:#92400e}.alert.green{border-color:#bbf7d0;background:#f0fdf4;color:#166534}.alert.red{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.32);display:none;align-items:center;justify-content:center;z-index:50}.modal.on{display:flex}.modal .box{width:380px;max-width:92vw;background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,.25)}.modal h3{margin:0 0 4px}.field{margin-top:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}.field input{width:100%}.fine{font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px}
+.login{display:flex;gap:8px;align-items:center}.login input{width:130px;padding:7px 9px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:80}#toast.on{opacity:1}
+@media(max-width:640px){.hero{flex-direction:column;align-items:flex-start}.login{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">X</span> XAI</div>
+  <nav>
+    <a href="#overview">消费概览</a>
+    <a href="#apikeys">API Keys</a>
+    <a href="/api-docs/">API 文档</a>
+    <a href="https://xsmmc.caldson.us.ci/" target="_blank" rel="noopener">Vitual XRing</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="who" id="authArea"></div>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <div><h1>XAI 控制台</h1><p>模型 <b>xring-ai:0.8b</b> · 云端 Base URL <code>https://xai.caldson.us.ci/v1/</code></p></div>
+    <div class="actions">
+      <a class="btn" href="/api-docs/" target="_blank">查看 API 文档</a>
+      <a class="btn primary" href="https://github.com/Caldson/XAI" target="_blank" rel="noopener">XAI Desktop / GitHub</a>
+    </div>
+  </div>
+
+  <div id="loggedOut" class="card panel" style="display:none">
+    <h2>登录 VTX 账户</h2>
+    <p class="desc">登录后可查看消费记录、Token 消耗、给 XAI 设置预算并创建 API Key。没有账号？先到 <a href="https://xsmmc.caldson.us.ci/" target="_blank">Vitual XRing</a> 注册。</p>
+    <div class="login"><input id="loginName" placeholder="Vitual XRing 用户名" autocomplete="username"><input id="loginPass" type="password" placeholder="密码" autocomplete="current-password"><button class="primary" id="loginBtn">登录</button></div>
+    <div class="fine">也可以在 XAI Desktop 左下角登录，或使用 Vitual XRing 创建的 API Key。</div>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="grid g5" style="margin-bottom:14px">
+      <div class="card stat"><div class="label">当前 VTX 余额</div><div class="value" id="sBalance">—</div><div class="sub">账户实时余额</div></div>
+      <div class="card stat"><div class="label">今日已消费</div><div class="value" id="sToday">—</div><div class="sub">按 Asia/Shanghai 自然日</div></div>
+      <div class="card stat"><div class="label">所选范围消费</div><div class="value" id="sRange">—</div><div class="sub" id="sRangeLabel">近 1 个月</div></div>
+      <div class="card stat"><div class="label">所有总消费</div><div class="value" id="sAll">—</div><div class="sub">XAI 云端 API 累计</div></div>
+      <div class="card stat"><div class="label">Token 消耗</div><div class="value" id="sTokens">—</div><div class="sub" id="sTokensSub">所选范围</div></div>
+    </div>
+
+    <section id="overview" class="grid g2" style="margin-bottom:14px">
+      <div class="card panel">
+        <h2>API 消费记录</h2>
+        <p class="desc">按调用时间统计；金额从 VTX 扣除，单位 VTX。</p>
+        <div class="toolbar">
+          <div class="seg" id="rangeSeg">
+            <button data-range="24h">24 小时</button><button data-range="7d">1 周</button><button data-range="30d" class="on">1 月</button><button data-range="1y">1 年</button><button data-range="custom">自定义</button>
+          </div>
+          <span id="customRange" style="display:none;gap:6px;align-items:center"><input type="datetime-local" id="fromInput"><span class="muted">至</span><input type="datetime-local" id="toInput"><button class="small" id="applyRange">应用</button></span>
+          <span class="spacer"></span><button class="small" id="refreshBtn">刷新</button>
+        </div>
+        <div class="bars" id="bars"><div class="empty" style="width:100%">暂无消费数据</div></div>
+        <div class="bar-labels" id="barLabels"></div>
+        <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>时间（Asia/Shanghai）</th><th>模型</th><th>输入 Tok</th><th>输出 Tok</th><th>费用</th><th>时段</th></tr></thead><tbody id="records"></tbody></table></div>
+        <div id="recordEmpty" class="empty" style="display:none">这个时间范围内还没有 XAI 调用记录。</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card panel">
+          <h2>消费预算</h2>
+          <p class="desc">预算仅作用于 xai.caldson.us.ci/v1/ 云端调用；本地和外部模型免费。设为 0 表示不限制。</p>
+          <div class="budget-row"><label>每日</label><input type="number" min="0" step="0.01" id="bDaily"><span class="unit">VTX</span><span class="muted" id="bDailySpent"></span></div>
+          <div class="budget-row"><label>每周</label><input type="number" min="0" step="0.01" id="bWeekly"><span class="unit">VTX</span><span class="muted" id="bWeeklySpent"></span></div>
+          <div class="budget-row"><label>每月</label><input type="number" min="0" step="0.01" id="bMonthly"><span class="unit">VTX</span><span class="muted" id="bMonthlySpent"></span></div>
+          <button class="primary" id="saveBudget">保存预算</button>
+        </div>
+        <div class="card panel">
+          <h2>模型能力</h2>
+          <p class="desc" style="margin-bottom:8px">文本输入 ✅ · 图像输入 ❌ · Anthropic Tools ✅</p>
+          <div class="table-wrap"><table><tbody>
+            <tr><td>云端 Base URL</td><td><code>https://xai.caldson.us.ci/v1/</code></td></tr>
+            <tr><td>OpenAI 接口</td><td><code>POST /v1/chat/completions</code></td></tr>
+            <tr><td>Anthropic 接口</td><td><code>POST /v1/messages</code></td></tr>
+            <tr><td>计费时段</td><td>峰：工作日 09:00–12:59、16:00–17:59（×2）；其余为谷（×1）</td></tr>
+            <tr><td>本地 / 外部模型</td><td>免费</td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="apikeys" class="card panel">
+      <h2>API Keys</h2>
+      <p class="desc">使用 API Key 调用 <code>https://xai.caldson.us.ci/v1/</code>：<code>Authorization: Bearer xai_...</code>。Key 只在创建时完整显示一次。</p>
+      <div class="toolbar"><input id="keyName" placeholder="Key 名称，例如 XAI Desktop" style="width:240px"><button class="primary" id="createKey">创建 API Key</button><span class="muted" id="keyHint"></span></div>
+      <div id="newKey" class="alert green" style="display:none"></div>
+      <div id="keyList"></div>
+    </section>
+  </div>
+</main>
+
+<div class="modal" id="loginModal"><div class="box">
+  <h3>登录 VTX 账户</h3>
+  <p class="muted" style="font-size:12px;margin:0">使用 Vitual XRing 账号登录，管理 XAI 云 API。</p>
+  <div class="field"><label>用户名</label><input id="modalName" autocomplete="username"></div>
+  <div class="field"><label>密码</label><input id="modalPass" type="password" autocomplete="current-password"></div>
+  <div class="alert red" id="loginError" style="display:none"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button id="loginCancel">取消</button><button class="primary" id="modalLoginBtn">登录</button></div>
+  <div class="fine">还没有账号？<a href="https://xsmmc.caldson.us.ci/" target="_blank">前往 Vitual XRing 注册</a></div>
+</div></div>
+<div id="toast"></div>
+<script>
+const VTX = "https://xsmmc.caldson.us.ci";
+const API = "https://xai.caldson.us.ci";
+const TOKEN_KEY = "xai_vtx_token";
+let token = localStorage.getItem(TOKEN_KEY) || "";
+let range = "30d", records = [], summary = {}, budget = { daily: 0, weekly: 0, monthly: 0 };
+const $ = (id) => document.getElementById(id);
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("on"), 2600); }
+function fmt(n) { return Number(n || 0).toFixed(2); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function authHeaders() { return { Authorization: "Bearer " + token }; }
+async function api(path, options = {}) {
+  const res = await fetch(API + path, { ...options, headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...authHeaders(), ...(options.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error?.message || data.message || data.error || ("请求失败 " + res.status));
+  return data;
+}
+async function login(name, password) {
+  const res = await fetch(VTX + "/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: name, password }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.token) throw new Error(data.message || data.error || "登录失败");
+  token = data.token; localStorage.setItem(TOKEN_KEY, token);
+  await boot();
+}
+function logout() { token = ""; localStorage.removeItem(TOKEN_KEY); $("app").style.display = "none"; $("loggedOut").style.display = "block"; renderAuth(); }
+function renderAuth() {
+  const area = $("authArea");
+  if (!token) { area.innerHTML = '<button class="small" id="openLogin">登录 VTX</button>'; $("openLogin").onclick = () => $("loginModal").classList.add("on"); return; }
+  const account = window._account || {};
+  const name = account.username || "VTX 用户";
+  area.innerHTML = '<span class="avatar">' + esc(name.slice(0, 1).toUpperCase()) + '</span><span>' + esc(name) + '</span><button class="small" id="logoutBtn">退出</button>';
+  $("logoutBtn").onclick = logout;
+}
+async function loadUsage() {
+  const params = new URLSearchParams({ range });
+  if (range === "custom") { params.set("from", new Date($("fromInput").value).getTime()); params.set("to", new Date($("toInput").value).getTime()); }
+  const data = await api("/api/me/usage?" + params.toString());
+  summary = data.summary || {}; records = data.records || []; budget = data.budget || budget;
+  window._balance = data.balance || "0.00";
+  window._account = { username: data.username || (window._account && window._account.username) || "VTX 用户" };
+  renderUsage();
+  renderAuth();
+}
+function renderUsage() {
+  $("sBalance").textContent = fmt(window._balance ?? 0);
+  $("sToday").textContent = fmt(summary.today_cost) + " VTX";
+  $("sRange").textContent = fmt(summary.total_cost) + " VTX";
+  $("sAll").textContent = fmt(summary.all_time_cost) + " VTX";
+  $("sTokens").textContent = Number(summary.total_tokens || 0).toLocaleString();
+  $("sRangeLabel").textContent = range === "24h" ? "近 24 小时" : range === "7d" ? "近 1 周" : range === "1y" ? "近 1 年" : range === "custom" ? "自定义范围" : "近 1 个月";
+  $("bDaily").value = budget.daily || 0; $("bWeekly").value = budget.weekly || 0; $("bMonthly").value = budget.monthly || 0;
+  const body = $("records"); body.innerHTML = "";
+  for (const r of records) {
+    body.insertAdjacentHTML("beforeend", "<tr><td>" + esc(r.time || "") + "</td><td>" + esc(r.model || "xring-ai:0.8b") + "</td><td>" + Number(r.prompt_tokens || 0).toLocaleString() + "</td><td>" + Number(r.completion_tokens || 0).toLocaleString() + "</td><td>" + fmt(r.cost ?? (r.cost_cents || 0) / 100) + " VTX</td><td>" + (r.peak ? "峰 ×2" : "谷 ×1") + "</td></tr>");
+  }
+  $("recordEmpty").style.display = records.length ? "none" : "block";
+  renderBars();
+}
+function renderBars() {
+  const bars = $("bars"), labels = $("barLabels");
+  if (!records.length) { bars.innerHTML = '<div class="empty" style="width:100%">暂无消费数据</div>'; labels.innerHTML = ""; return; }
+  const days = range === "24h" ? 24 : range === "7d" ? 7 : range === "1y" ? 12 : range === "custom" ? 14 : 30;
+  const now = Date.now();
+  const buckets = new Array(days).fill(0); const labelsArr = new Array(days).fill("");
+  const span = range === "24h" ? 3600000 : range === "7d" ? 86400000 : range === "1y" ? 30 * 86400000 : range === "custom" ? Math.max(1, (new Date($("toInput").value) - new Date($("fromInput").value)) / days) : 86400000;
+  const end = range === "custom" && $("toInput").value ? new Date($("toInput").value).getTime() : now;
+  for (const r of records) {
+    const at = Number(r.at || 0); const idx = Math.min(days - 1, Math.max(0, Math.floor((at - (end - days * span)) / span)));
+    buckets[idx] += Number(r.cost ?? (r.cost_cents || 0) / 100);
+  }
+  const max = Math.max(...buckets, 0.01);
+  bars.innerHTML = buckets.map((v, i) => '<div class="bar" style="height:' + Math.max(2, (v / max) * 100) + '%" data-tip="' + v.toFixed(3) + ' VTX"></div>').join("");
+  labels.innerHTML = buckets.map((_, i) => {
+    if (range === "24h") return "<span>" + String(end - (days - i) * span).slice(0, 0) + (new Date(end - (days - 1 - i) * span).getHours() + "时") + "</span>";
+    if (range === "1y") return "<span>" + (i % 2 === 0 ? (i + 1) + "月" : "") + "</span>";
+    const d = new Date(end - (days - 1 - i) * span);
+    return "<span>" + (i % (days > 14 ? 5 : 1) === 0 ? (d.getMonth() + 1) + "/" + d.getDate() : "") + "</span>";
+  }).join("");
+}
+async function loadKeys() {
+  const data = await api("/api/me/apikeys");
+  const box = $("keyList");
+  if (!data.keys || !data.keys.length) { box.innerHTML = '<div class="empty">还没有 API Key。创建一个即可在 XAI Desktop 或第三方客户端调用云端模型。</div>'; return; }
+  box.innerHTML = data.keys.map((k) => '<div class="keyrow"><div style="flex:1"><div class="name">' + esc(k.name || "API Key") + (k.revoked ? ' <span class="muted">（已撤销）</span>' : "") + '</div><div class="meta"><code>' + esc(k.prefix || "") + '…</code> · 创建于 ' + new Date(k.createdAt || 0).toLocaleString() + '</div></div>' + (k.revoked ? "" : '<button class="small danger" data-revoke="' + esc(k.id) + '">撤销</button>') + '</div>').join("");
+  box.querySelectorAll("[data-revoke]").forEach((btn) => btn.onclick = async () => {
+    if (!confirm("确定撤销这个 API Key？使用它的客户端会立即失效。")) return;
+    try { await api("/api/me/apikeys/" + encodeURIComponent(btn.dataset.revoke), { method: "DELETE" }); toast("已撤销"); loadKeys(); } catch (e) { toast(e.message); }
+  });
+}
+async function createKey() {
+  const name = $("keyName").value.trim() || "XAI Desktop";
+  try {
+    const data = await api("/api/me/apikeys", { method: "POST", body: JSON.stringify({ name }) });
+    $("newKey").style.display = "block";
+    $("newKey").innerHTML = "<b>API Key 已创建，请立即复制保存（只显示一次）：</b><br><code id='newKeyText' style='word-break:break-all;background:#fff;padding:4px;display:inline-block;margin-top:6px'>" + esc(data.key) + "</code> <button class='small' id='copyKey' style='margin-left:8px'>复制</button>";
+    $("copyKey").onclick = () => navigator.clipboard.writeText(data.key).then(() => toast("已复制"), () => toast("复制失败，请手动选择"));
+    $("keyName").value = ""; await loadKeys();
+  } catch (e) { toast(e.message); }
+}
+async function saveBudget() {
+  try {
+    const data = await api("/api/me/budget", { method: "POST", body: JSON.stringify({ daily: Number($("bDaily").value || 0), weekly: Number($("bWeekly").value || 0), monthly: Number($("bMonthly").value || 0) }) });
+    budget = data.budget; toast("预算已保存"); await loadUsage();
+  } catch (e) { toast(e.message); }
+}
+async function boot() {
+  renderAuth();
+  if (!token) { $("app").style.display = "none"; $("loggedOut").style.display = "block"; return; }
+  $("loggedOut").style.display = "none"; $("app").style.display = "block";
+  try {
+    await loadUsage(); await loadKeys();
+  } catch (e) {
+    toast(e.message); if (/无效|过期|unauthorized|401/i.test(e.message)) logout();
+  }
+}
+$("loginBtn").onclick = async () => { try { await login($("loginName").value.trim(), $("loginPass").value); } catch (e) { toast(e.message); } };
+$("modalLoginBtn").onclick = async () => { $("loginError").style.display = "none"; try { await login($("modalName").value.trim(), $("modalPass").value); $("loginModal").classList.remove("on"); } catch (e) { $("loginError").textContent = e.message; $("loginError").style.display = "block"; } };
+$("loginCancel").onclick = () => $("loginModal").classList.remove("on");
+$("loginPass").onkeydown = (e) => { if (e.key === "Enter") $("loginBtn").click(); };
+$("modalPass").onkeydown = (e) => { if (e.key === "Enter") $("modalLoginBtn").click(); };
+$("refreshBtn").onclick = () => { loadUsage().then(() => toast("已刷新")).catch((e) => toast(e.message)); };
+$("createKey").onclick = createKey; $("saveBudget").onclick = saveBudget; $("applyRange").onclick = () => loadUsage().catch((e) => toast(e.message));
+$("rangeSeg").querySelectorAll("button").forEach((btn) => btn.onclick = () => {
+  range = btn.dataset.range; $("rangeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
+  $("customRange").style.display = range === "custom" ? "inline-flex" : "none";
+  if (range === "custom" && !$("fromInput").value) { const now = new Date(); const from = new Date(now.getTime() - 7 * 86400000); $("toInput").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16); $("fromInput").value = new Date(from.getTime() - from.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
+  if (range !== "custom") loadUsage().catch((e) => toast(e.message));
+});
+boot();
+</script>
+</body>
+</html>

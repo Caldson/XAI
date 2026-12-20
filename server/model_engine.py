@@ -31,7 +31,7 @@ class LocalEngine:
                 continue
             self.tokenizer = AutoTokenizer.from_pretrained(str(path), trust_remote_code=True)
             self.model = AutoModelForImageTextToText.from_pretrained(
-                str(path), torch_dtype=torch.float32, trust_remote_code=True, low_cpu_mem_usage=True
+                str(path), dtype=torch.float32, trust_remote_code=True, low_cpu_mem_usage=True, use_kernels=False
             )
             self.model.eval()
             self.loaded_from = str(path)
@@ -43,13 +43,13 @@ class LocalEngine:
         import torch
         with self.lock:
             self._load()
-            prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
             encoded = self.tokenizer(prompt, return_tensors="pt")
             prompt_tokens = int(encoded["input_ids"].shape[1])
             with torch.no_grad():
                 output = self.model.generate(
                     **encoded,
-                    max_new_tokens=max(1, min(1024, int(max_tokens or 256))),
+                    max_new_tokens=max(1, min(512, int(max_tokens or 256))),
                     do_sample=float(temperature or 0) > 0,
                     temperature=max(0.01, float(temperature or 0.7)),
                     top_p=0.9,
@@ -58,6 +58,7 @@ class LocalEngine:
                 )
             generated = output[0][prompt_tokens:]
             text = self.tokenizer.decode(generated, skip_special_tokens=True).strip()
+            text = text.replace("<think>", "").replace("</think>", "").strip()
             return text, {"prompt_tokens": prompt_tokens, "completion_tokens": int(generated.shape[0])}
 
     def status(self) -> dict:

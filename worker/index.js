@@ -2,6 +2,7 @@
  * OpenAI Chat Completions + Anthropic Messages, VTX billing, built-in web tools.
  */
 import docsHtml from "./api-docs.html";
+import dashboardHtml from "./index.html";
 const XAI_VERSION = "0.8.0";
 const MODEL_ID = "xring-ai:0.8b";
 const VTX_BASE = "https://xsmmc.caldson.us.ci";
@@ -251,7 +252,7 @@ async function handleUsage(request, env) {
   const summary = await usageSummary(env, account.login, from, to);
   const budget = await readBudget(env, account.login);
   return json({
-    ok: true, range, from, to, summary, budget, balance: account.money || "0.00",
+    ok: true, range, from, to, summary, budget, balance: account.money || "0.00", username: account.username || account.login || "VTX 用户",
     records: records.map((record) => ({ ...record, time: shanghaiStamp(record.at), cost: Number(((Number(record.cost_cents) || 0) / 100).toFixed(2)) })).reverse()
   });
 }
@@ -466,7 +467,8 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token", "access-control-allow-methods": "GET, POST, OPTIONS" } });
-    if (url.pathname === "/" || url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true });
+    if (url.pathname === "/index.html" || url.pathname === "/") return new Response(dashboardHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true });
     if (url.pathname === "/api-docs" || url.pathname === "/api-docs/") return new Response(docsHtml, { headers: { "content-type": "text/html; charset=utf-8", "access-control-allow-origin": "*" } });
     if (url.pathname === "/v1/models" && request.method === "GET") return json({ object: "list", data: [{ id: MODEL_ID, object: "model", owned_by: "xring", created: 0 }] });
     if (url.pathname === "/api/me/usage" && request.method === "GET") return await handleUsage(request, env);

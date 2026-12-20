@@ -29,20 +29,62 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR / "server"))
 from model_engine import LocalEngine  # noqa: E402
 from pricing import calculate, period_name  # noqa: E402
-from tools import TOOL_SPECS, execute  # noqa: E402
+from tools import ALLOWED_BY_MODE, CLOUD_TOOL_SPECS, DEFAULT_WORKSPACE, LOCAL_TOOL_SPECS, MODE_CONFIRM_COMMAND, VALID_MODES, execute  # noqa: E402
 
 XAI_CLOUD = os.environ.get("XAI_CLOUD_URL", "https://xai.caldson.us.ci")
 VTX_API = os.environ.get("VTX_API", "https://xsmmc.caldson.us.ci/api")
 MODEL_ID = "xring-ai:0.8b"
 ENGINE = LocalEngine()
+PENDING: dict[str, dict] = {}
+WORKSPACE_FILE = BASE_DIR / "workspace" / ".xai_workspaces.json"
 
 TOOL_PROMPT = """
-你可以使用以下工具。需要调用工具时，只输出一个 JSON 对象，格式：
+你是 XAI Desktop 的 AI 助手，工具默认全部启用。需要调用工具时，只输出一个 JSON 对象，不要输出其他文字：
 {"tool":"web-search","args":{"query":"..."}}
 {"tool":"web-fetch","args":{"url":"..."}}
-{"tool":"file-edit","args":{"path":"...","content":"...","mode":"write"}}
-收到工具结果后继续回答；不需要工具时直接回答用户。可用工具：web-search、web-fetch、file-edit。
+{"tool":"file-read","args":{"path":"..."}}
+{"tool":"file-write","args":{"path":"...","content":"...","mode":"write"}}
+{"tool":"list-dir","args":{"path":"..."}}
+{"tool":"run-command","args":{"command":"..."}}
+收到工具结果后继续回答；不需要工具时直接回答用户。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。
 """.strip()
+
+
+def load_workspaces() -> list[str]:
+    items = [str(DEFAULT_WORKSPACE)]
+    try:
+        saved = json.loads(WORKSPACE_FILE.read_text("utf-8"))
+        if isinstance(saved, list):
+            for item in saved:
+                if isinstance(item, str) and Path(item).expanduser().is_dir() and item not in items:
+                    items.append(item)
+    except Exception:
+        pass
+    return items
+
+
+def save_workspace(path: str) -> list[str]:
+    items = load_workspaces()
+    resolved = str(Path(path).expanduser().resolve())
+    if not Path(resolved).is_dir():
+        raise ValueError("文件夹不存在")
+    if resolved not in items:
+        items.append(resolved)
+        WORKSPACE_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), "utf-8")
+    return items
+
+
+def workspace_context(body: dict) -> dict:
+    mode = str(body.get("mode") or "workspace-access")
+    if mode not in VALID_MODES:
+        mode = "workspace-access"
+    workspaces = body.get("workspaces")
+    if not isinstance(workspaces, list) or not workspaces:
+        workspaces = load_workspaces()
+    workspaces = [str(path) for path in workspaces if isinstance(path, str) and path.strip()]
+    if not workspaces:
+        workspaces = [str(DEFAULT_WORKSPACE)]
+    return {"mode": mode, "workspaces": workspaces, "approved": bool(body.get("approved"))}
 
 
 def prompt_chars(messages: list[dict]) -> int:
@@ -56,9 +98,14 @@ def prompt_chars(messages: list[dict]) -> int:
 
 
 def simple_web_fetch(url: str, headers: dict | None = None, data: bytes | None = None, method: str = "GET") -> tuple[int, str]:
-    request = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return response.status, response.read().decode("utf-8", "replace")
+    merged = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"}
+    merged.update(headers or {})
+    request = urllib.request.Request(url, data=data, headers=merged, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return response.status, response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode("utf-8", "replace")
 
 
 def call_openai(base_url: str, api_key: str, payload: dict) -> dict:
@@ -88,54 +135,90 @@ def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, te
 
 
 def extract_tool_call(text: str) -> tuple[str, dict] | None:
-    match = re.search(r"\{[\s\S]*?\"tool\"[\s\S]*?\}", text)
-    if not match:
-        return None
-    try:
-        data = json.loads(match.group(0))
-        if "tool" in data:
+    decoder = json.JSONDecoder()
+    for index, char in enumerate(text or ""):
+        if char != "{":
+            continue
+        try:
+            data, _end = decoder.raw_decode(text[index:])
+        except Exception:
+            continue
+        if isinstance(data, dict) and "tool" in data:
             return str(data["tool"]), data.get("args") or {}
-    except Exception:
-        return None
     return None
 
 
-def local_chat(messages: list[dict], use_tools: bool, max_tokens: int, temperature: float) -> dict:
-    working = [dict(m) for m in messages]
-    if use_tools:
-        working = [{"role": "system", "content": TOOL_PROMPT}] + working
-    all_usage = {"prompt_tokens": 0, "completion_tokens": 0}
-    for round_index in range(4):
-        text, usage = ENGINE.chat(working, max_tokens=max_tokens, temperature=temperature)
-        all_usage["prompt_tokens"] += usage["prompt_tokens"]
-        all_usage["completion_tokens"] += usage["completion_tokens"]
-        call = extract_tool_call(text) if use_tools and round_index < 3 else None
+def _tool_prompt(ctx: dict) -> str:
+    mode = ctx["mode"]
+    allowed = sorted(ALLOWED_BY_MODE.get(mode, []))
+    confirm = "；运行命令需要用户确认" if mode in MODE_CONFIRM_COMMAND else ""
+    return TOOL_PROMPT + "\n当前权限模式：" + mode + "。可用工具：" + "、".join(allowed) + confirm + "。工作区：" + "；".join(ctx["workspaces"]) + "。只读模式下不要尝试写文件或运行命令。"
+
+
+def _request_approval(state: dict, description: str) -> dict:
+    approval_id = uuid.uuid4().hex
+    PENDING[approval_id] = state
+    if len(PENDING) > 20:
+        for stale in list(PENDING.keys())[:-20]:
+            PENDING.pop(stale, None)
+    return {"approval_required": True, "approval_id": approval_id, "description": description}
+
+
+def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None) -> dict:
+    all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
+    for round_index in range(start_round, 5):
+        text, step_usage = ENGINE.chat(working, max_tokens=max_tokens, temperature=temperature)
+        all_usage["prompt_tokens"] += step_usage["prompt_tokens"]
+        all_usage["completion_tokens"] += step_usage["completion_tokens"]
+        call = extract_tool_call(text) if round_index < 4 else None
         if not call:
             return {"content": text, "tool_calls": [], "usage": all_usage, "tool_log": working if round_index else []}
         name, args = call
-        result = execute(name, args)
+        result = execute(name, args, ctx)
+        try:
+            parsed = json.loads(result)
+        except Exception:
+            parsed = {}
+        if parsed.get("approval_required"):
+            state = {"kind": "local", "working": working + [{"role": "assistant", "content": text}], "pending": {"name": name, "args": args, "text": text}, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx}
+            approval = _request_approval(state, f"运行命令：{args.get('command', '')}")
+            return {"content": text, "tool_calls": [], "usage": all_usage, "approval_required": approval, "tool_log": working}
         working.append({"role": "assistant", "content": text})
         working.append({"role": "user", "content": f"[工具 {name} 返回]\n{result}\n请基于以上结果回答用户。"})
-    return {"content": text, "tool_calls": [], "usage": all_usage}
+    return {"content": "", "tool_calls": [], "usage": all_usage}
 
 
-def openai_external(base_url: str, api_key: str, model: str, messages: list[dict], use_tools: bool, max_tokens: int, temperature: float) -> dict:
-    working = [dict(m) for m in messages]
-    usage = {"prompt_tokens": 0, "completion_tokens": 0}
-    for round_index in range(5):
-        payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature}
-        if use_tools:
-            payload["tools"] = TOOL_SPECS
-            payload["tool_choice"] = "auto"
+def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
+    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages]
+    return _local_step(working, ctx, max_tokens, temperature)
+
+
+def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, model: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None) -> dict:
+    all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
+    for round_index in range(start_round, 6):
+        payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature, "tools": LOCAL_TOOL_SPECS, "tool_choice": "auto"}
         data = call_openai(base_url, api_key, payload)
         choice = (data.get("choices") or [{}])[0]
         message = choice.get("message") or {}
-        usage["prompt_tokens"] += int((data.get("usage") or {}).get("prompt_tokens") or 0)
-        usage["completion_tokens"] += int((data.get("usage") or {}).get("completion_tokens") or 0)
+        all_usage["prompt_tokens"] += int((data.get("usage") or {}).get("prompt_tokens") or 0)
+        all_usage["completion_tokens"] += int((data.get("usage") or {}).get("completion_tokens") or 0)
         calls = message.get("tool_calls") or []
-        if not calls or round_index >= 4:
-            content = message.get("content") or ""
-            return {"content": content, "tool_calls": calls, "usage": usage}
+        if not calls or round_index >= 5:
+            return {"content": message.get("content") or "", "tool_calls": calls, "usage": all_usage}
+        needs_approval = any((call.get("function") or {}).get("name") in ("run-command", "run_command", "runcommand") for call in calls)
+        if needs_approval and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
+            commands = []
+            for call in calls:
+                fn = call.get("function") or {}
+                if fn.get("name") in ("run-command", "run_command", "runcommand"):
+                    try:
+                        commands.append(json.loads(fn.get("arguments") or "{}").get("command", ""))
+                    except Exception:
+                        commands.append(str(fn.get("arguments") or ""))
+            state = {"kind": "external", "working": working + [message], "calls": calls, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "base_url": base_url, "api_key": api_key, "model": model}
+            approval = _request_approval(state, "运行命令：" + "；".join(commands))
+            approval["approval_required"] = True
+            return {"content": message.get("content") or "", "tool_calls": calls, "usage": all_usage, "approval_required": approval}
         working.append(message)
         for call in calls:
             fn = call.get("function") or {}
@@ -143,9 +226,36 @@ def openai_external(base_url: str, api_key: str, model: str, messages: list[dict
                 args = json.loads(fn.get("arguments") or "{}")
             except Exception:
                 args = {}
-            result = execute(fn.get("name", ""), args)
+            result = execute(fn.get("name", ""), args, ctx)
             working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
-    return {"content": "", "tool_calls": [], "usage": usage}
+    return {"content": "", "tool_calls": [], "usage": all_usage}
+
+
+def openai_external(base_url: str, api_key: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
+    return _external_step([dict(m) for m in messages], ctx, base_url, api_key, model, max_tokens, temperature)
+
+
+def resume_pending(approval_id: str, allow: bool) -> dict:
+    state = PENDING.pop(str(approval_id or ""), None)
+    if not state:
+        raise RuntimeError("审批请求已过期或不存在")
+    kind = state["kind"]
+    ctx = state["ctx"]
+    if kind == "local":
+        pending = state["pending"]
+        result = execute(pending["name"], pending["args"], {**ctx, "approved": True}) if allow else json.dumps({"denied": True, "message": "用户拒绝运行该命令"}, ensure_ascii=False)
+        working = state["working"] + [{"role": "user", "content": f"[工具 {pending['name']} 返回]\n{result}\n请基于以上结果回答用户。"}]
+        return _local_step(working, ctx, state["max_tokens"], state["temperature"], state["round"], state["usage"])
+    working = state["working"]
+    for call in state["calls"]:
+        fn = call.get("function") or {}
+        try:
+            args = json.loads(fn.get("arguments") or "{}")
+        except Exception:
+            args = {}
+        result = execute(fn.get("name", ""), args, {**ctx, "approved": True}) if allow else json.dumps({"denied": True, "message": "用户拒绝运行该命令"}, ensure_ascii=False)
+        working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
+    return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -203,9 +313,38 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "model": MODEL_ID, "engine": ENGINE.status(), "period": period_name(), "cloud": XAI_CLOUD})
             return
         if path == "/api/tools":
-            self._json(200, {"tools": [t["function"]["name"] for t in TOOL_SPECS]})
+            self._json(200, {"tools": [t["function"]["name"] for t in LOCAL_TOOL_SPECS], "modes": VALID_MODES, "default_mode": "workspace-access", "default_workspace": str(DEFAULT_WORKSPACE)})
+            return
+        if path == "/api/ui/workspaces":
+            self._json(200, {"ok": True, "workspaces": load_workspaces(), "default": str(DEFAULT_WORKSPACE)})
+            return
+        if path in ("/api/me/usage", "/api/me/budget"):
+            self._cloud_proxy("GET")
             return
         self._json(404, {"error": {"message": "not found", "type": "not_found"}})
+
+    def _cloud_proxy(self, method: str):
+        auth = self.headers.get("Authorization") or ""
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length and method != "GET" else None
+        headers = {"Authorization": auth, "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"}
+        request = urllib.request.Request(XAI_CLOUD.rstrip("/") + self.path, data=raw, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                self._raw_json(response.status, response.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as error:
+            self._raw_json(error.code, error.read().decode("utf-8", "replace"))
+        except Exception as error:
+            self._json(502, {"error": {"message": str(error)}})
+
+    def _raw_json(self, status: int, text: str):
+        body = text.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -217,10 +356,36 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/ui/chat":
             self._ui_chat(body)
             return
+        if path == "/api/ui/approve":
+            try:
+                result = resume_pending(str(body.get("approval_id") or ""), bool(body.get("allow")))
+                self._json(200, {"ok": True, "result": result})
+            except Exception as error:
+                self._json(400, {"error": {"message": str(error)}})
+            return
+        if path == "/api/ui/workspaces":
+            try:
+                workspaces = save_workspace(str(body.get("path") or ""))
+                self._json(200, {"ok": True, "workspaces": workspaces})
+            except Exception as error:
+                self._json(400, {"error": {"message": str(error)}})
+            return
+        if path == "/api/ui/read-file":
+            ctx = workspace_context(body)
+            result = execute("file-read", {"path": body.get("path", ""), "max_chars": body.get("max_chars", 20000)}, ctx)
+            try:
+                payload = json.loads(result)
+            except Exception:
+                payload = {"error": result}
+            self._json(200 if payload.get("ok") else 400, payload)
+            return
         if path == "/api/ui/tool":
             name = body.get("tool", "")
             args = body.get("args") or {}
-            self._json(200, {"ok": True, "result": execute(name, args)})
+            self._json(200, {"ok": True, "result": execute(name, args, workspace_context(body))})
+            return
+        if path in ("/api/me/budget", "/api/me/apikeys") or re.match(r"^/api/me/apikeys/[^/]+$", path):
+            self._cloud_proxy("POST" if path != "/api/me/apikeys" or self.command != "DELETE" else "DELETE")
             return
         self._json(404, {"error": {"message": "not found", "type": "not_found"}})
 
@@ -232,9 +397,9 @@ class Handler(BaseHTTPRequestHandler):
         model = str(body.get("model") or MODEL_ID)
         max_tokens = int(body.get("max_tokens") or body.get("max_completion_tokens") or 256)
         temperature = float(body.get("temperature", 0.7))
-        tools = bool(body.get("tools")) and path == "/v1/chat/completions"
+        ctx = workspace_context(body)
         try:
-            result = local_chat(messages, tools, max_tokens, temperature)
+            result = local_chat(messages, ctx, max_tokens, temperature)
         except Exception as error:
             self._json(500, {"error": {"message": str(error), "type": "engine_error"}})
             return
@@ -259,23 +424,30 @@ class Handler(BaseHTTPRequestHandler):
     def _ui_chat(self, body: dict):
         provider = str(body.get("provider") or "local")
         messages = body.get("messages") or []
-        tools = bool(body.get("tools", True))
-        max_tokens = int(body.get("max_tokens") or 256)
+        max_tokens = int(body.get("max_tokens") or 512)
         temperature = float(body.get("temperature", 0.7))
         token = str(body.get("token") or "")
+        ctx = workspace_context(body)
         try:
             if provider == "local":
-                result = local_chat(messages, tools, max_tokens, temperature)
+                result = local_chat(messages, ctx, max_tokens, temperature)
             elif provider == "cloud":
-                cloud = call_cloud(messages, token, MODEL_ID, max_tokens, temperature, tools)
+                cloud_body = {
+                    "model": MODEL_ID, "messages": messages, "max_tokens": max_tokens,
+                    "temperature": temperature, "stream": False,
+                    "tools": CLOUD_TOOL_SPECS, "tool_choice": "auto",
+                }
+                if ctx.get("approved"):
+                    cloud_body["approved"] = True
+                cloud = call_cloud(messages, token, MODEL_ID, max_tokens, temperature, True)
                 choice = (cloud.get("choices") or [{}])[0].get("message") or {}
                 result = {"content": choice.get("content") or "", "tool_calls": choice.get("tool_calls") or [], "usage": cloud.get("usage") or {}, "billing": cloud.get("xai_billing")}
             else:
-                result = openai_external(str(body.get("baseUrl") or ""), str(body.get("apiKey") or ""), str(body.get("model") or "gpt-4o-mini"), messages, tools, max_tokens, temperature)
+                result = openai_external(str(body.get("baseUrl") or ""), str(body.get("apiKey") or ""), str(body.get("model") or "gpt-4o-mini"), messages, ctx, max_tokens, temperature)
         except Exception as error:
             self._json(502, {"error": {"message": str(error)}})
             return
-        self._json(200, {"ok": True, "provider": provider, "result": result})
+        self._json(200, {"ok": True, "provider": provider, "mode": ctx["mode"], "workspaces": ctx["workspaces"], "result": result})
 
 
 def port_free(port: int) -> bool:

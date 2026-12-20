@@ -8,13 +8,45 @@
 
 ## 认证
 
-云端 API 使用 VTX 登录 Token：
+云端 API 使用 VTX 登录 Token，或使用在 XAI 控制台 / Vitual XRing 创建的 API Key：
 
 ```http
-Authorization: Bearer <VTX_TOKEN>
+Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>
 ```
 
-也可以使用 `x-api-key: <VTX_TOKEN>`。本地 API 不需要认证。
+也可以使用 `x-api-key: <VTX_TOKEN 或 xai_... API Key>`。本地 API 不需要认证。
+
+API Key 创建后只完整显示一次，请不要提交到公开仓库；可在 <https://xai.caldson.us.ci/index.html> 创建、查看和撤销。API Key 与 VTX 账户绑定，调用仍从该账户余额扣费。
+
+## 控制台与用量/预算
+
+- XAI 控制台：`https://xai.caldson.us.ci/index.html`
+- Vitual XRing 的 XAI 入口（`xai.html`）会直接跳转到该控制台。
+
+控制台使用 VTX 登录，支持：
+
+- 消费记录：24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义
+- Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额
+- 创建 / 撤销 API Key
+- 设置每日 / 每周 / 每月预算（0 表示不限制）
+- 查看 API 文档
+
+用量接口（需要 VTX Token 或 API Key）：
+
+```http
+GET /api/me/usage?range=30d&from=<ms>&to=<ms>
+```
+
+`range` 支持 `24h`、`7d`、`30d`、`1y`、`custom`。返回 `summary`（`total_cost`、`today_cost`、`all_time_cost`、`total_tokens` 等）、`records`、`budget`、`balance`、`username`。
+
+预算接口：
+
+```http
+GET  /api/me/budget
+POST /api/me/budget    {"daily": 5, "weekly": 20, "monthly": 50}
+```
+
+预算触发后云端请求返回 `402`，错误类型 `budget_exceeded`。云端模型会自动获得当前余额、今日/30 天/累计消费与预算上下文，因此可以直接回答“我余额多少 / 预算用了多少”。
 
 ## 模型列表
 
@@ -74,11 +106,28 @@ Anthropic 协议支持 Tools。响应为：
 
 ## 内置 Tools
 
+云端：
+
 - `web-search`：搜索互联网，优先 Bing，备选百度。
 - `web-fetch`：获取网页正文。
-- `file-edit`：编辑文件（XAI Desktop 本地工作区）。
 
-XAI Desktop 额外支持 `file-edit` 等本地工具。
+XAI Desktop 本地 / 外部模型（工具始终启用）：
+
+- `web-search`、`web-fetch`
+- `file-read`、`file-write`、`list-dir`
+- `run-command`：在安全模式下需要用户在界面中确认后才会执行
+
+Desktop 权限档位：
+
+| 档位 | 说明 |
+|---|---|
+| 只读（`read-only`） | 只能读取、搜索、获取网页；不能写文件，不能运行命令 |
+| 安全读写（`sandbox-workspace-access`） | 仅工作区读写；运行命令需要确认 |
+| 读写（`workspace-access`，默认） | 仅工作区读写；可运行命令 |
+| 安全完全（`sandbox-full-access`） | 任意路径读写；运行命令需要确认 |
+| 完全（`full-access`） | 任意路径读写；可运行命令 |
+
+XAI Desktop 支持引用本地文件、添加工作区文件夹、多会话与新对话；界面为浅色模式，不提供 Tools 开关（工具默认启用）。本地模型和外部模型免费；使用云端 `xai.caldson.us.ci/v1/` 需要登录 VTX 或粘贴 API Key。控制台中的消费预算功能仅作用于云端 API。
 
 ## 能力
 

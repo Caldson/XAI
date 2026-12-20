@@ -16,3 +16,6 @@ release/
 .DS_Store
 Thumbs.db
 training_run.log
+
+workspace/
+
