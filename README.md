@@ -6,6 +6,9 @@
 - API 文档：<https://xai.caldson.us.ci/api-docs/>
 - XAI Desktop：<http://127.0.0.1:4350>（备用端口 4372 / 5050 / 8080）
 
+![XAI Desktop](desktop/preview.png)
+![XAI 控制台](docs/cloud-preview.png)
+
 ## 它是什么（不是伪 AI）
 
 - 基础模型：`Qwen/Qwen3.5-0.8B`（8.58 亿参数，真实权重，约 1.75 GB）。
