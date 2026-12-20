@@ -16,7 +16,7 @@
 - 微调：`model/train.py` 在 CPU 上对语言模型 Linear 层做 LoRA（rank 8、alpha 16）微调，使用 AdamW + 余弦学习率调度 + gradient checkpointing，随后合并 LoRA 导出 `models/xring-ai-0.8b`。
 - 训练过程写入 `training_log.jsonl`，导出元数据写入 `models/xring-ai-0.8b/xai_training_metadata.json`。
 - 云端 API 的模型服务与本地模型分开：本地/外接模型免费，云端调用 `xai.caldson.us.ci/v1/` 使用 VTX 计费。
-- 当前云端 Worker 的实际推理后端是 Cloudflare Workers AI 的 `@cf/qwen/qwen3.8-27b`（通过 `WORKERS_AI_MODEL` 配置；也可切换为 `UPSTREAM_BASE_URL` / DeepSeek / OpenAI 等 upstream）；**XAI Desktop 的本地模型才是本次真实下载并 LoRA 微调的 `xring-ai:0.8b`**。若要把云端也切到自托管的 xring-ai:0.8b，可设置 Worker 的 `UPSTREAM_BASE_URL` 指向本地/自托管 OpenAI 兼容服务。
+- 云端推理现在由 **Cloudflare Workers AI 自己运行**：基座 `@cf/mistral/mistral-7b-instruct-v0.2-lora` + 已上传到 Cloudflare 账户的中文 LoRA fine-tune `xring-ai-zh`（API 模型 ID 仍为 `xring-ai:0.8b` 以保持兼容）。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此**本地 XAI Desktop 使用我们真实下载并微调的 Qwen3.5-0.8B**，云端使用 Cloudflare 托管的 Mistral-7B + LoRA。详见 [CLOUDFLARE.md](CLOUDFLARE.md)。
 
 > 基础模型与训练数据体积较大，不直接提交进仓库。按下面步骤下载后可复现训练。
 
@@ -69,6 +69,8 @@ cd desktop
 npm install
 npm start
 ```
+
+也可以直接双击 `desktop/start.bat`：有 Electron 时启动桌面客户端；没有安装 Electron 时自动启动本地 XAI 服务并用浏览器打开同一个界面。
 
 Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 Tools 开关，工具默认全部启用**。支持：
 

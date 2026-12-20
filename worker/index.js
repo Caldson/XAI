@@ -219,6 +219,34 @@ async function bill(token, pricing, env) {
   return data;
 }
 
+function lastUserText(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  for (let index = list.length - 1; index >= 0; index--) {
+    if (list[index] && list[index].role === "user") {
+      const content = list[index].content;
+      if (typeof content === "string") return content;
+      if (Array.isArray(content)) return content.map((part) => (part && part.text) || "").join(" ");
+    }
+  }
+  return "";
+}
+
+function shouldInjectUsage(messages) {
+  return /余额|消费|预算|花了|用了多少|用量|费用|账单|spent|budget|balance|billing|cost|usage|VTX/i.test(lastUserText(messages));
+}
+
+const XAI_IDENTITY = "你是 XAI（xring-ai），由 XRing 开发的 AI 助手。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
+
+function prepareMessages(messages, context) {
+  const list = Array.isArray(messages) ? messages : [];
+  const hasSystem = list.some((message) => message && message.role === "system");
+  const parts = [];
+  if (!hasSystem) parts.push(XAI_IDENTITY);
+  if (context) parts.push(context);
+  if (!parts.length) return list;
+  return [{ role: "system", content: parts.join("\n\n") }, ...list];
+}
+
 async function usageContext(env, account) {
   if (!account || !account.login) return "";
   const now = Date.now();
@@ -309,7 +337,9 @@ async function upstreamChat(env, messages, options) {
   // 2) Cloudflare Workers AI binding
   if (env.AI) {
     const aiModel = env.WORKERS_AI_MODEL || "@cf/qwen/qwen3.8-27b";
-    const result = await env.AI.run(aiModel, { messages, max_tokens: options.max_tokens || 512, temperature: options.temperature ?? 0.7 });
+    const aiInput = { messages, max_tokens: options.max_tokens || 512, temperature: options.temperature ?? 0.7 };
+    if (env.WORKERS_AI_LORA) aiInput.lora = env.WORKERS_AI_LORA;
+    const result = await env.AI.run(aiModel, aiInput);
     const content = typeof result === "string" ? result : (result.response || (result.choices && result.choices[0] && result.choices[0].message && (result.choices[0].message.content || result.choices[0].message.reasoning)) || "");
     return { choices: [{ message: { role: "assistant", content: String(content) }, finish_reason: "stop" }], usage: result.usage || {} };
   }
@@ -372,8 +402,8 @@ async function handleOpenAI(request, env) {
   if (!account) return json({ error: { message: "VTX Token 无效或已过期", type: "unauthorized" } }, 401);
   const budgetHit = await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ error: { message: `已超过${budgetHit.period === "daily" ? "每日" : budgetHit.period === "weekly" ? "每周" : "每月"}预算（${budgetHit.limit} VTX），当前已消费 ${budgetHit.spent.toFixed(2)} VTX`, type: "budget_exceeded" } }, 402);
-  const context = await usageContext(env, account);
-  const sentMessages = context ? [{ role: "system", content: context }, ...body.messages] : body.messages;
+  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
+  const sentMessages = prepareMessages(body.messages, context);
   const tools = Array.isArray(body.tools) && body.tools.length ? body.tools : (env.XAI_TOOLS_DEFAULT !== "false" ? TOOL_SPECS : []);
   const options = { max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
   let result;
@@ -422,9 +452,9 @@ async function handleAnthropic(request, env) {
   if (!account) return json({ type: "error", error: { type: "authentication_error", message: "VTX Token 无效或已过期" } }, 401);
   const budgetHit = await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
-  const context = await usageContext(env, account);
+  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
   const converted = anthropicToOpenAI(body);
-  if (context) converted.messages = [{ role: "system", content: context }, ...converted.messages];
+  converted.messages = prepareMessages(converted.messages, context);
   if (!converted.tools.length && env.XAI_TOOLS_DEFAULT !== "false") converted.tools = TOOL_SPECS;
   let result;
   try {

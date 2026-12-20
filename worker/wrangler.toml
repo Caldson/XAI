@@ -12,8 +12,9 @@ binding = "AI"
 
 [vars]
 XAI_VERSION = "0.8.0"
-WORKERS_AI_MODEL = "@cf/qwen/qwen3.8-27b"
+WORKERS_AI_MODEL = "@cf/mistral/mistral-7b-instruct-v0.2-lora"
 XAI_TOOLS_DEFAULT = "true"
+WORKERS_AI_LORA = "xring-ai-zh"
 
 [[services]]
 binding = "VTX"

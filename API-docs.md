@@ -5,6 +5,7 @@
 - 本地 Base URL：`http://127.0.0.1:4350/v1/`（备用端口：4372、5050、8080）
 - API 文档：`https://xai.caldson.us.ci/api-docs/`
 - 协议：OpenAI Chat Completions、Anthropic Messages
+- 云端推理：Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + LoRA `xring-ai-zh`）；本地推理：本仓库微调的 `Qwen3.5-0.8B`。API 模型 ID 统一为 `xring-ai:0.8b`。
 
 ## 认证
 
