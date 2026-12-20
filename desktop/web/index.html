@@ -167,6 +167,7 @@ function normalizedWorkspace() {
   if (!workspaces.length) return "";
   if (activeWorkspace && workspaces.includes(activeWorkspace)) return activeWorkspace;
   activeWorkspace = workspaces[0];
+  saveActiveWorkspace();
   return activeWorkspace;
 }
 function migrateConversations() {
