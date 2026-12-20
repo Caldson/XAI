@@ -5,6 +5,9 @@
 - Cloud Base URL：<https://xai.caldson.us.ci/v1/>
 - API 文档：<https://xai.caldson.us.ci/api-docs/>
 - XAI Desktop：<http://127.0.0.1:4350>（备用端口 4372 / 5050 / 8080）
+- Ollama：<https://ollama.com/minecraftcaldson/xring-ai>
+- Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>
+- 使用说明：[OLLAMA.md](OLLAMA.md)、[HUGGINGFACE.md](HUGGINGFACE.md)、[CLOUDFLARE.md](CLOUDFLARE.md)
 
 ![XAI Desktop](desktop/preview.png)
 ![XAI 控制台](docs/cloud-preview.png)
@@ -47,6 +50,13 @@ python model/download_data.py
 - CPU fp32，约 987 秒
 - 第 1 步 loss 2.6204 → 第 40 步 loss 2.0715（训练平均约 1.87）
 - 导出的 `models/xring-ai-0.8b/model.safetensors` 约 3.41 GB，已实际用于本地推理和工具调用（含安全模式下“运行命令需确认”的完整流程）
+
+## Ollama / Hugging Face
+
+- Ollama：<https://ollama.com/minecraftcaldson/xring-ai>（`ollama run minecraftcaldson/xring-ai:0.8b --think=false`）
+- Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>（完整 safetensors + Q8_0 GGUF）
+- GGUF 由 llama.cpp 从合并后的模型转换；Ollama 已发布，Hugging Face 上传由 `huggingface/upload.py` 完成。
+- 详细步骤见 [OLLAMA.md](OLLAMA.md) 和 [HUGGINGFACE.md](HUGGINGFACE.md)。
 
 ## 本地运行
 

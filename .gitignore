@@ -1,4 +1,4 @@
-﻿.venv/
+.venv/
 models/
 data/
 *.whl
@@ -19,3 +19,14 @@ training_run.log
 
 workspace/
 
+
+.hf_home/
+llama.cpp/
+.click-tmp/
+click.whl.zip
+ollama_*.log
+hf_login*.log
+hf_upload.log
+.oreq.json
+.oresp.json
+huggingface/__pycache__/
