@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XAI Desktop · xring-ai:0.8b</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--green:#3fb950}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",sans-serif;display:grid;grid-template-columns:300px 1fr;height:100vh;overflow:hidden}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px}.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#58a6ff,#7c3aed);display:grid;place-items:center}
+h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+label{display:block;font-size:11px;color:var(--muted);margin:8px 0 4px}input,select,textarea{width:100%;background:#0d1117;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit;font-size:12px}
+button{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:9px 13px;font-weight:700;font-size:12px;cursor:pointer}button.ghost{background:#21262d;color:var(--text)}
+.row{display:flex;gap:7px}.row>*{flex:1}
+main{display:flex;flex-direction:column;min-width:0}.top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.top b{color:var(--text)}#status{margin-left:auto;font-size:11px}
+#chat{flex:1;overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:86%;padding:12px 14px;border-radius:12px;white-space:pre-wrap;line-height:1.65;font-size:13px}.user{align-self:flex-end;background:#1f6feb33;border:1px solid #1f6feb66}.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}.assistant .meta{margin-top:8px;font-size:10px;color:var(--muted)}
+.composer{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}.composer textarea{height:70px;resize:vertical}.composer button{width:96px}
+.tip{font-size:10px;color:var(--muted);line-height:1.5}#billing{margin-top:4px;font-size:11px;color:var(--green);min-height:16px}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:42vh}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><div class="logo">X</div><span>XAI Desktop</span></div>
+  <div>
+    <h3>模型供应商</h3>
+    <select id="provider">
+      <option value="local">本地 xring-ai:0.8b（免费）</option>
+      <option value="cloud">XAI 云端 xai.caldson.us.ci（VTX 计费）</option>
+      <option value="external">外部 OpenAI 兼容供应商</option>
+    </select>
+    <div id="cloud-box" hidden>
+      <label>VTX 登录名</label><input id="vtx-user" placeholder="MopoBowaP">
+      <label>VTX 密码 / 已有 Token</label><input id="vtx-pass" type="password" placeholder="密码，自动登录换 Token">
+      <button class="ghost" id="vtx-login" style="margin-top:8px;width:100%">登录 VTX</button>
+      <div class="tip" id="vtx-state" style="margin-top:6px">未登录</div>
+    </div>
+    <div id="ext-box" hidden>
+      <label>Base URL</label><input id="ext-url" placeholder="https://api.deepseek.com/v1">
+      <label>API Key</label><input id="ext-key" type="password" placeholder="sk-...">
+      <label>模型名</label><input id="ext-model" placeholder="deepseek-chat">
+    </div>
+  </div>
+  <div>
+    <h3>工具</h3>
+    <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text)"><input type="checkbox" id="tools" checked style="width:auto">启用工具（web-search / web-fetch / file-edit）</label>
+    <div class="tip">本地模型和外部模型在桌面端免费；云端 API 按 VTX 计费。</div>
+  </div>
+  <div>
+    <h3>连接信息</h3>
+    <div class="tip">本地 OpenAI Base URL<br><code id="local-url">http://127.0.0.1:4350/v1/</code><br>云端 Base URL<br><code>https://xai.caldson.us.ci/v1/</code></div>
+  </div>
+  <div style="margin-top:auto;font-size:10px;color:var(--muted)">XAI 0.8b · XRing</div>
+</aside>
+<main>
+  <div class="top"><b>XAI Chat</b><span id="model-label">xring-ai:0.8b</span><span id="status">就绪</span></div>
+  <div id="chat"></div>
+  <div class="composer"><textarea id="input" placeholder="输入消息… Enter 发送，Shift+Enter 换行"></textarea><button id="send">发送</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const state=JSON.parse(localStorage.getItem("xai-desktop")||"{}");
+if(state.provider)$("provider").value=state.provider;if(state.extUrl)$("ext-url").value=state.extUrl;if(state.extModel)$("ext-model").value=state.extModel;if(state.token)$("vtx-token")&&($("vtx-token").value=state.token);
+$("vtx-pass").value=state.token||"";
+let messages=[];
+function save(){localStorage.setItem("xai-desktop",JSON.stringify({provider:$("provider").value,extUrl:$("ext-url").value,extModel:$("ext-model").value,token:$("vtx-pass").value}))}
+function sync(){const p=$("provider").value;$("cloud-box").hidden=p!=="cloud";$("ext-box").hidden=p!=="external";$("model-label").textContent=p==="local"?"xring-ai:0.8b":p==="cloud"?"xring-ai:0.8b（云端）":$("ext-model").value||"外部模型";save()}
+$("provider").addEventListener("change",sync);["ext-url","ext-model","vtx-pass"].forEach(id=>$(id).addEventListener("change",sync));sync();
+$("vtx-login").onclick=async()=>{try{const r=await fetch("https://xsmmc.caldson.us.ci/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({login:$("vtx-user").value.trim(),password:$("vtx-pass").value})});const d=await r.json();if(!r.ok)throw new Error(d.message||("HTTP "+r.status));$("vtx-pass").value=d.token;localStorage.setItem("vtx-token",d.token);$("vtx-state").textContent="已登录："+(d.account?.username||$("vtx-user").value);save()}catch(e){$("vtx-state").textContent="登录失败："+e.message}};
+function add(role,content){const d=document.createElement("div");d.className="msg "+role;d.textContent=content;$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight;return d}
+async function send(){const text=$("input").value.trim();if(!text)return;const provider=$("provider").value;const token=localStorage.getItem("vtx-token")||$("vtx-pass").value;if(provider==="cloud"&&!token){$("status").textContent="请先登录 VTX";return}messages.push({role:"user",content:text});add("user",text);$("input").value="";$("status").textContent="生成中…";$("send").disabled=true;const box=add("assistant","…");try{const r=await fetch("/api/ui/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({provider,messages,token,tools:$("tools").checked,baseUrl:$("ext-url").value.trim(),apiKey:$("ext-key").value,model:$("ext-model").value.trim(),max_tokens:Number(state.maxTokens||256)})});const d=await r.json();if(!r.ok)throw new Error(d.error?.message||("HTTP "+r.status));const res=d.result||{};box.textContent=res.content||"(空响应)";messages.push({role:"assistant",content:res.content||""});const usage=res.usage||{};box.insertAdjacentHTML("beforeend",`<div class="meta">${provider} · tokens ${usage.prompt_tokens||usage.input_tokens||0}/${usage.completion_tokens||usage.output_tokens||0}${res.billing?" · "+res.billing.title+" "+res.billing.charge+" VTX":""}</div>`);$("status").textContent="完成"}catch(e){box.textContent="错误："+e.message;$("status").textContent="失败"}finally{$("send").disabled=false}}
+$("send").onclick=send;$("input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+fetch("/api/status").then(r=>r.json()).then(d=>{if(d.period)$("status").textContent="就绪 · "+d.period;if(d.engine?.available===false)$("status").textContent="本地模型未训练/未找到"});
+</script>
+</body></html>

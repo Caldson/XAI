@@ -1,0 +1,29 @@
+name = "xai-api"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[routes]]
+pattern = "xai.caldson.us.ci/*"
+zone_name = "caldson.us.ci"
+
+[ai]
+binding = "AI"
+
+[vars]
+XAI_VERSION = "0.8.0"
+WORKERS_AI_MODEL = "@cf/qwen/qwen3.8-27b"
+XAI_TOOLS_DEFAULT = "true"
+
+[[services]]
+binding = "VTX"
+service = "vtx-api"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[kv_namespaces]]
+binding = "XAI_USAGE"
+id = "c047045e6b584f678b41d538a9bd955e"

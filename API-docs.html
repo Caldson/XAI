@@ -1,0 +1,25 @@
+﻿<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XAI API Docs</title><style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:Inter,"Microsoft YaHei",sans-serif;line-height:1.7}.wrap{max-width:900px;margin:0 auto;padding:40px 22px}h1{font-size:34px;letter-spacing:-.03em}h2{margin-top:32px;border-bottom:1px solid #30363d;padding-bottom:8px}code{background:#161b22;padding:2px 6px;border-radius:5px;color:#79c0ff}pre{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px;overflow:auto;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #30363d;padding:8px 10px;font-size:12px;text-align:left}a{color:#58a6ff}.tag{display:inline-block;padding:3px 8px;border-radius:999px;background:#1f6feb33;color:#79c0ff;font-size:11px;margin-right:6px}</style></head><body><div class="wrap">
+<h1>XAI API</h1><p><span class="tag">xring-ai:0.8b</span><span class="tag">OpenAI Chat Completions</span><span class="tag">Anthropic Messages</span></p>
+<p>Base URL：<code>https://xai.caldson.us.ci/v1/</code><br>本地 Base URL：<code>http://127.0.0.1:4350/v1/</code>（备用 4372 / 5050 / 8080）<br>文档：<code>https://xai.caldson.us.ci/api-docs/</code></p>
+<h2>认证</h2><p>云端 API 使用 VTX Token：<code>Authorization: Bearer &lt;VTX_TOKEN&gt;</code> 或 <code>x-api-key: &lt;VTX_TOKEN&gt;</code>。本地 API 无需认证。</p>
+<h2>模型</h2><pre>GET /v1/models
+{"object":"list","data":[{"id":"xring-ai:0.8b","object":"model","owned_by":"xring"}]}</pre>
+<h2>OpenAI Chat Completions</h2><pre>POST /v1/chat/completions
+Authorization: Bearer &lt;VTX_TOKEN&gt;
+Content-Type: application/json
+
+{"model":"xring-ai:0.8b","messages":[{"role":"user","content":"你好"}],"max_tokens":512,"temperature":0.7}</pre>
+<p>支持 <code>tools</code>、<code>tool_choice</code>、<code>stream: true</code>（SSE）。仅支持文本，不支持图像输入。</p>
+<h2>Anthropic Messages</h2><pre>POST /v1/messages
+x-api-key: &lt;VTX_TOKEN&gt;
+anthropic-version: 2023-06-01
+content-type: application/json
+
+{"model":"xring-ai:0.8b","max_tokens":512,"messages":[{"role":"user","content":"你好"}]}</pre>
+<p>Anthropic 协议支持 Tools。</p>
+<h2>内置 Tools</h2><ul><li><code>web-search</code>：搜索互联网，优先 Bing，备选百度。</li><li><code>web-fetch</code>：获取网页正文。</li><li><code>file-edit</code>：XAI Desktop 本地工作区文件编辑。</li></ul>
+<h2>能力</h2><table><tr><th>能力</th><th>支持</th></tr><tr><td>文本</td><td>支持</td></tr><tr><td>图像</td><td>不支持</td></tr><tr><td>Anthropic Tools</td><td>支持</td></tr></table>
+<h2>计费（仅云端 API）</h2><p>按 Asia/Shanghai：峰为周一~周五 9:00~12:59、16:00~17:59，价格 2 倍；其余为谷，原价。</p><table><tr><th>项目</th><th>单价</th></tr><tr><td>输入</td><td>0.01 VTX / 100 字符</td></tr><tr><td>输出</td><td>0.01 VTX / 100 字符</td></tr><tr><td>Token</td><td>0.01 VTX / 10000 tok</td></tr><tr><td>算力</td><td>0.05 VTX / 10000 tok</td></tr><tr><td>缓存命中</td><td>0.01 VTX / 10000 缓存命中 tok</td></tr></table>
+<p>扣款标题：<code>XAI信息峰</code> / <code>XAI信息谷</code>；描述：<code>输入{x} VTX 输出 {y} VTX</code>。本地 XAI Desktop 使用本地或外部模型免费；云端 API 才扣 VTX。</p>
+<h2>错误</h2><pre>400 bad_request / 401 unauthorized / 402 insufficient_funds / 429 rate_limited / 500 upstream_error</pre>
+<p><a href="/">返回 XAI Desktop</a></p></div></body></html>

@@ -1,0 +1,482 @@
+/* XAI Cloud API — xring-ai:0.8b
+ * OpenAI Chat Completions + Anthropic Messages, VTX billing, built-in web tools.
+ */
+import docsHtml from "./api-docs.html";
+const XAI_VERSION = "0.8.0";
+const MODEL_ID = "xring-ai:0.8b";
+const VTX_BASE = "https://xsmmc.caldson.us.ci";
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" };
+
+const TOOL_SPECS = [
+  { type: "function", function: { name: "web-search", description: "搜索互联网，优先 Bing，备选百度", parameters: { type: "object", properties: { query: { type: "string" }, count: { type: "integer" } }, required: ["query"] } } },
+  { type: "function", function: { name: "web-fetch", description: "获取网页正文", parameters: { type: "object", properties: { url: { type: "string" }, max_chars: { type: "integer" } }, required: ["url"] } } }
+];
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function stripHtml(value) {
+  return String(value || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z]+;/gi, (m) => ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" }[m.toLowerCase()] || " ")).replace(/\s+/g, " ").trim();
+}
+
+async function webSearch(query, count = 6) {
+  const results = [];
+  try {
+    const response = await fetch("https://www.bing.com/search?q=" + encodeURIComponent(query) + "&setlang=zh-Hans&count=" + Math.min(10, count), { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", "accept-language": "zh-CN,zh;q=0.9,en;q=0.8" } });
+    const page = await response.text();
+    const blocks = page.match(/<li class="b_algo"[\s\S]*?<\/li>/g) || [];
+    for (const block of blocks.slice(0, count)) {
+      const title = block.match(/<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+      const snippet = block.match(/<p[^>]*>([\s\S]*?)<\/p>/);
+      if (title) results.push({ title: stripHtml(title[2]), url: title[1], snippet: snippet ? stripHtml(snippet[1]) : "" });
+    }
+  } catch (error) { /* fallback */ }
+  if (!results.length) {
+    try {
+      const response = await fetch("https://www.baidu.com/s?wd=" + encodeURIComponent(query), { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" } });
+      const page = await response.text();
+      const blocks = page.match(/<div[^>]*class="result[^"]*"[\s\S]*?<\/div>\s*<\/div>/g) || [];
+      for (const block of blocks.slice(0, count)) {
+        const title = block.match(/<h3[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+        if (title) results.push({ title: stripHtml(title[2]), url: title[1], snippet: stripHtml(block).slice(0, 300) });
+      }
+    } catch (error) { /* ignore */ }
+  }
+  return JSON.stringify({ query, provider: results.length ? "web" : "none", results });
+}
+
+async function webFetch(url, maxChars = 8000) {
+  if (!/^https?:\/\//i.test(url)) return JSON.stringify({ error: "url must start with http:// or https://" });
+  try {
+    const response = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" } });
+    const text = stripHtml(await response.text());
+    return JSON.stringify({ url, text: text.slice(0, Math.max(200, Math.min(30000, maxChars))) });
+  } catch (error) {
+    return JSON.stringify({ url, error: String(error) });
+  }
+}
+
+async function runTool(name, args) {
+  if (name === "web-search" || name === "web_search") return webSearch(String(args.query || ""), Number(args.count) || 6);
+  if (name === "web-fetch" || name === "web_fetch") return webFetch(String(args.url || ""), Number(args.max_chars) || 8000);
+  return JSON.stringify({ error: "unknown tool " + name });
+}
+
+/* Shanghai peak/valley */
+function shanghaiParts(date = new Date()) {
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  const parts = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
+  return { weekday: parts.weekday, hour: Number(parts.hour), minute: Number(parts.minute) };
+}
+function isPeak(date = new Date()) {
+  const { weekday, hour, minute } = shanghaiParts(date);
+  if (weekday === "Sat" || weekday === "Sun") return false;
+  const minutes = hour * 60 + minute;
+  return (minutes >= 540 && minutes < 780) || (minutes >= 960 && minutes < 1080);
+}
+
+function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak) {
+  const factor = peak ? 2 : 1;
+  const inputCost = (inputChars * 0.01 / 100 + inputTokens * 0.01 / 10000 + cachedTokens * 0.01 / 10000 + (inputTokens + outputTokens) * 0.05 / 10000) * factor;
+  const outputCost = (outputChars * 0.01 / 100 + outputTokens * 0.01 / 10000) * factor;
+  const total = inputCost + outputCost;
+  const cents = total > 0 ? Math.max(1, Math.ceil(total * 100)) : 0;
+  return {
+    peak, factor, input_cost: Number(inputCost.toFixed(6)), output_cost: Number(outputCost.toFixed(6)),
+    total: Number(total.toFixed(6)), charge_cents: cents, charge: (cents / 100).toFixed(2),
+    title: peak ? "XAI信息峰" : "XAI信息谷",
+    description: `输入${inputCost.toFixed(4)} VTX 输出 ${outputCost.toFixed(4)} VTX`
+  };
+}
+
+function messageChars(messages) {
+  return (messages || []).reduce((sum, message) => {
+    const content = message && message.content;
+    if (typeof content === "string") return sum + content.length;
+    if (Array.isArray(content)) return sum + content.reduce((inner, part) => inner + (part && typeof part.text === "string" ? part.text.length : 0), 0);
+    return sum;
+  }, 0);
+}
+
+function tokenFrom(request) {
+  const auth = request.headers.get("authorization") || "";
+  if (/^Bearer\s+/i.test(auth)) return auth.replace(/^Bearer\s+/i, "").trim();
+  return (request.headers.get("x-api-key") || "").trim();
+}
+
+async function vtxFetch(env, path, init = {}) {
+  const url = "https://xsmmc.caldson.us.ci" + path;
+  if (env && env.VTX) return await env.VTX.fetch(new Request(url, init));
+  return await fetch(url, init);
+}
+
+async function getAccount(token, env) {
+  const response = await vtxFetch(env, "/api/me", { headers: { authorization: "Bearer " + token } });
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => null);
+  const account = data && (data.account || data) ? (data.account || data) : null;
+  if (!account) return null;
+  return { ...account, login: (data && data.login) || account.login || "" };
+}
+
+function usageKey(login) { return "usage:" + login; }
+function budgetKey(login) { return "budget:" + login; }
+
+async function readUsage(env, login) {
+  if (!env.XAI_USAGE) return [];
+  const stored = await env.XAI_USAGE.get(usageKey(login), "json");
+  return Array.isArray(stored) ? stored : [];
+}
+
+async function appendUsage(env, login, record) {
+  if (!env.XAI_USAGE) return;
+  const records = await readUsage(env, login);
+  records.push(record);
+  await env.XAI_USAGE.put(usageKey(login), JSON.stringify(records.slice(-10000)));
+}
+
+async function readBudget(env, login) {
+  if (!env.XAI_USAGE) return { daily: 0, weekly: 0, monthly: 0 };
+  const stored = await env.XAI_USAGE.get(budgetKey(login), "json");
+  return { daily: Number(stored && stored.daily) || 0, weekly: Number(stored && stored.weekly) || 0, monthly: Number(stored && stored.monthly) || 0 };
+}
+
+function shanghaiStartOfDay(now = Date.now()) {
+  const offset = 8 * 3600 * 1000;
+  const local = new Date(now + offset);
+  return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offset;
+}
+function shanghaiStartOfWeek(now = Date.now()) {
+  const dayStart = shanghaiStartOfDay(now);
+  const weekday = new Date(dayStart + 8 * 3600 * 1000).getUTCDay();
+  const diff = (weekday + 6) % 7;
+  return dayStart - diff * 86400000;
+}
+function shanghaiStartOfMonth(now = Date.now()) {
+  const offset = 8 * 3600 * 1000;
+  const local = new Date(now + offset);
+  return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - offset;
+}
+
+async function checkBudget(env, login, expectedCents) {
+  const budget = await readBudget(env, login);
+  if (!budget.daily && !budget.weekly && !budget.monthly) return null;
+  const records = await readUsage(env, login);
+  const now = Date.now();
+  const sums = { daily: 0, weekly: 0, monthly: 0 };
+  for (const record of records) {
+    const at = Number(record.at) || 0;
+    const cents = Number(record.cost_cents) || 0;
+    if (at >= shanghaiStartOfDay(now)) sums.daily += cents;
+    if (at >= shanghaiStartOfWeek(now)) sums.weekly += cents;
+    if (at >= shanghaiStartOfMonth(now)) sums.monthly += cents;
+  }
+  for (const period of ["daily", "weekly", "monthly"]) {
+    if (budget[period] > 0 && sums[period] + expectedCents > budget[period] * 100) {
+      return { period, limit: budget[period], spent: sums[period] / 100 };
+    }
+  }
+  return null;
+}
+
+async function usageSummary(env, login, fromMs, toMs) {
+  const records = await readUsage(env, login);
+  const now = Date.now();
+  const inRange = records.filter((record) => {
+    const at = Number(record.at) || 0;
+    return at >= fromMs && at <= toMs;
+  });
+  const sum = (list, fn) => list.reduce((total, item) => total + (Number(fn(item)) || 0), 0);
+  const todayStart = shanghaiStartOfDay(now);
+  const today = records.filter((record) => (Number(record.at) || 0) >= todayStart);
+  return {
+    total_cost: Number((sum(inRange, (r) => r.cost_cents) / 100).toFixed(2)),
+    total_tokens: sum(inRange, (r) => (Number(r.prompt_tokens) || 0) + (Number(r.completion_tokens) || 0)),
+    prompt_tokens: sum(inRange, (r) => r.prompt_tokens),
+    completion_tokens: sum(inRange, (r) => r.completion_tokens),
+    today_cost: Number((sum(today, (r) => r.cost_cents) / 100).toFixed(2)),
+    all_time_cost: Number((sum(records, (r) => r.cost_cents) / 100).toFixed(2)),
+    count: inRange.length
+  };
+}
+
+function shanghaiStamp(ms = Date.now()) {
+  const d = new Date(ms + 8 * 3600 * 1000);
+  return d.toISOString().replace("T", " ").slice(0, 19);
+}
+
+async function bill(token, pricing, env) {
+  if (!pricing || pricing.charge_cents <= 0) return { skipped: true };
+  const response = await vtxFetch(env, "/api/me/billing", {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ type: "charge", amount: pricing.charge, name: pricing.title, description: pricing.description })
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((data && data.message) || "VTX billing failed");
+  return data;
+}
+
+async function usageContext(env, account) {
+  if (!account || !account.login) return "";
+  const now = Date.now();
+  const monthStart = now - 30 * 86400000;
+  const summary = await usageSummary(env, account.login, monthStart, now);
+  const budget = await readBudget(env, account.login);
+  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前时段：${isPeak() ? "峰（2 倍）" : "谷（原价）"}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
+}
+
+async function handleUsage(request, env) {
+  const token = tokenFrom(request);
+  if (!token) return json({ error: { message: "缺少 VTX Token" } }, 401);
+  const account = await getAccount(token, env);
+  if (!account || !account.login) return json({ error: { message: "VTX Token 无效或已过期" } }, 401);
+  const url = new URL(request.url);
+  const range = url.searchParams.get("range") || "30d";
+  const now = Date.now();
+  let from = now - 30 * 86400000;
+  let to = now;
+  if (range === "24h") from = now - 86400000;
+  else if (range === "7d") from = now - 7 * 86400000;
+  else if (range === "1y") from = now - 365 * 86400000;
+  else if (range === "custom") {
+    from = Number(url.searchParams.get("from")) || now - 30 * 86400000;
+    to = Number(url.searchParams.get("to")) || now;
+  }
+  const records = (await readUsage(env, account.login)).filter((record) => {
+    const at = Number(record.at) || 0;
+    return at >= from && at <= to;
+  });
+  const summary = await usageSummary(env, account.login, from, to);
+  const budget = await readBudget(env, account.login);
+  return json({
+    ok: true, range, from, to, summary, budget, balance: account.money || "0.00",
+    records: records.map((record) => ({ ...record, time: shanghaiStamp(record.at), cost: Number(((Number(record.cost_cents) || 0) / 100).toFixed(2)) })).reverse()
+  });
+}
+
+async function handleBudget(request, env) {
+  const token = tokenFrom(request);
+  if (!token) return json({ error: { message: "缺少 VTX Token" } }, 401);
+  const account = await getAccount(token, env);
+  if (!account || !account.login) return json({ error: { message: "VTX Token 无效或已过期" } }, 401);
+  if (request.method === "GET") return json({ ok: true, budget: await readBudget(env, account.login) });
+  const body = await request.json().catch(() => ({}));
+  const current = await readBudget(env, account.login);
+  if (!env.XAI_USAGE) return json({ error: { message: "预算存储未配置" } }, 503);
+  const next = {
+    daily: Math.max(0, Number(body.daily ?? current.daily) || 0),
+    weekly: Math.max(0, Number(body.weekly ?? current.weekly) || 0),
+    monthly: Math.max(0, Number(body.monthly ?? current.monthly) || 0)
+  };
+  await env.XAI_USAGE.put(budgetKey(account.login), JSON.stringify(next));
+  return json({ ok: true, budget: next });
+}
+
+async function handleApiKeys(request, env) {
+  const token = tokenFrom(request);
+  if (!token) return json({ error: { message: "缺少 VTX Token" } }, 401);
+  const auth = { authorization: "Bearer " + token };
+  const response = await vtxFetch(env, "/api/me/apikeys", { method: request.method, headers: { ...auth, "content-type": "application/json" }, body: request.method === "POST" ? await request.text() : undefined });
+  const text = await response.text();
+  return new Response(text, { status: response.status, headers: JSON_HEADERS });
+}
+
+async function handleApiKeyDelete(request, env, id) {
+  const token = tokenFrom(request);
+  if (!token) return json({ error: { message: "缺少 VTX Token" } }, 401);
+  const response = await vtxFetch(env, "/api/me/apikeys/" + encodeURIComponent(id), { method: "DELETE", headers: { authorization: "Bearer " + token } });
+  return new Response(await response.text(), { status: response.status, headers: JSON_HEADERS });
+}
+
+async function upstreamChat(env, messages, options) {
+  const tools = options.tools;
+  // 1) OpenAI-compatible upstream
+  const baseUrl = env.UPSTREAM_BASE_URL || (env.DEEPSEEK_API_KEY ? "https://api.deepseek.com/v1" : env.OPENAI_API_KEY ? "https://api.openai.com/v1" : "");
+  const apiKey = env.UPSTREAM_API_KEY || env.DEEPSEEK_API_KEY || env.OPENAI_API_KEY || "";
+  const model = env.UPSTREAM_MODEL || (env.DEEPSEEK_API_KEY ? "deepseek-chat" : env.OPENAI_API_KEY ? "gpt-4o-mini" : "");
+  if (baseUrl && apiKey && model) {
+    const response = await fetch(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
+      body: JSON.stringify({ model, messages, max_tokens: options.max_tokens || 512, temperature: options.temperature ?? 0.7, tools: tools && tools.length ? tools : undefined, tool_choice: tools && tools.length ? "auto" : undefined, stream: false })
+    });
+    if (!response.ok) throw new Error("upstream " + response.status + ": " + (await response.text()).slice(0, 300));
+    return await response.json();
+  }
+  // 2) Cloudflare Workers AI binding
+  if (env.AI) {
+    const aiModel = env.WORKERS_AI_MODEL || "@cf/qwen/qwen3.8-27b";
+    const result = await env.AI.run(aiModel, { messages, max_tokens: options.max_tokens || 512, temperature: options.temperature ?? 0.7 });
+    const content = typeof result === "string" ? result : (result.response || (result.choices && result.choices[0] && result.choices[0].message && (result.choices[0].message.content || result.choices[0].message.reasoning)) || "");
+    return { choices: [{ message: { role: "assistant", content: String(content) }, finish_reason: "stop" }], usage: result.usage || {} };
+  }
+  throw new Error("XAI upstream is not configured on this deployment");
+}
+
+function openAiToolLoop(env, messages, options) {
+  const working = messages.slice();
+  return (async () => {
+    let last;
+    for (let round = 0; round <= 4; round += 1) {
+      last = await upstreamChat(env, working, { ...options, tools: round < 4 ? options.tools : [] });
+      const message = last.choices && last.choices[0] && last.choices[0].message;
+      if (!message) return last;
+      const calls = message.tool_calls || [];
+      if (!calls.length || round >= 4) return last;
+      working.push(message);
+      for (const call of calls) {
+        const fn = call.function || {};
+        let args = {};
+        try { args = JSON.parse(fn.arguments || "{}"); } catch (error) { args = {}; }
+        const result = await runTool(fn.name, args);
+        working.push({ role: "tool", tool_call_id: call.id, content: result });
+      }
+    }
+    return last;
+  })();
+}
+
+function anthropicToOpenAI(body) {
+  const messages = [];
+  const system = typeof body.system === "string" ? body.system : Array.isArray(body.system) ? body.system.map((part) => part.text || "").join("\n") : "";
+  if (system) messages.push({ role: "system", content: system });
+  for (const message of body.messages || []) {
+    if (typeof message.content === "string") {
+      messages.push({ role: message.role === "assistant" ? "assistant" : "user", content: message.content });
+      continue;
+    }
+    const parts = Array.isArray(message.content) ? message.content : [];
+    const toolResults = parts.filter((part) => part.type === "tool_result");
+    const text = parts.filter((part) => part.type === "text").map((part) => part.text || "").join("");
+    if (toolResults.length) {
+      for (const result of toolResults) {
+        messages.push({ role: "tool", tool_call_id: result.tool_use_id, content: typeof result.content === "string" ? result.content : JSON.stringify(result.content || "") });
+      }
+    } else if (text) {
+      messages.push({ role: message.role === "assistant" ? "assistant" : "user", content: text });
+    }
+  }
+  const tools = (body.tools || []).map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description || "", parameters: tool.input_schema || { type: "object", properties: {} } } }));
+  return { messages, tools };
+}
+
+async function handleOpenAI(request, env) {
+  const body = await request.json().catch(() => null);
+  if (!body || !Array.isArray(body.messages)) return json({ error: { message: "messages is required", type: "bad_request" } }, 400);
+  const token = tokenFrom(request);
+  if (!token) return json({ error: { message: "缺少 VTX Token：请使用 Authorization: Bearer <token>", type: "unauthorized" } }, 401);
+  const account = await getAccount(token, env);
+  if (!account) return json({ error: { message: "VTX Token 无效或已过期", type: "unauthorized" } }, 401);
+  const budgetHit = await checkBudget(env, account.login, 1);
+  if (budgetHit) return json({ error: { message: `已超过${budgetHit.period === "daily" ? "每日" : budgetHit.period === "weekly" ? "每周" : "每月"}预算（${budgetHit.limit} VTX），当前已消费 ${budgetHit.spent.toFixed(2)} VTX`, type: "budget_exceeded" } }, 402);
+  const context = await usageContext(env, account);
+  const sentMessages = context ? [{ role: "system", content: context }, ...body.messages] : body.messages;
+  const tools = Array.isArray(body.tools) && body.tools.length ? body.tools : (env.XAI_TOOLS_DEFAULT !== "false" ? TOOL_SPECS : []);
+  const options = { max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
+  let result;
+  try {
+    result = await openAiToolLoop(env, sentMessages, options);
+  } catch (error) {
+    return json({ error: { message: String(error.message || error), type: "upstream_error" } }, 502);
+  }
+  const content = result.choices && result.choices[0] && result.choices[0].message ? (result.choices[0].message.content || "") : "";
+  const usage = result.usage || {};
+  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak());
+  let billingResult = null;
+  try { billingResult = await bill(token, pricing, env); } catch (error) { billingResult = { error: String(error.message || error) }; }
+  const billing = { ...pricing, billed: Boolean(billingResult && !billingResult.error), error: billingResult && billingResult.error ? billingResult.error : undefined };
+  await appendUsage(env, account.login, {
+    at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
+    completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0,
+    input_chars: messageChars(body.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
+    peak: pricing.peak, period: pricing.period, billed: billing.billed
+  });
+  if (body.stream) {
+    const id = "chatcmpl-" + crypto.randomUUID();
+    const created = Math.floor(Date.now() / 1000);
+    const events = [
+      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model || MODEL_ID, choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }] })}\n\n`,
+      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model || MODEL_ID, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) } })}\n\n`,
+      `data: ${JSON.stringify({ id, object: "xai.billing", xai_billing: billing })}\n\n`,
+      "data: [DONE]\n\n"
+    ].join("");
+    return new Response(events, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
+  }
+  return json({
+    id: "chatcmpl-" + crypto.randomUUID(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: body.model || MODEL_ID,
+    choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+    usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) },
+    xai_billing: billing
+  });
+}
+
+async function handleAnthropic(request, env) {
+  const body = await request.json().catch(() => null);
+  if (!body || !Array.isArray(body.messages)) return json({ type: "error", error: { type: "invalid_request_error", message: "messages is required" } }, 400);
+  const token = tokenFrom(request);
+  if (!token) return json({ type: "error", error: { type: "authentication_error", message: "缺少 VTX Token" } }, 401);
+  const account = await getAccount(token, env);
+  if (!account) return json({ type: "error", error: { type: "authentication_error", message: "VTX Token 无效或已过期" } }, 401);
+  const budgetHit = await checkBudget(env, account.login, 1);
+  if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
+  const context = await usageContext(env, account);
+  const converted = anthropicToOpenAI(body);
+  if (context) converted.messages = [{ role: "system", content: context }, ...converted.messages];
+  if (!converted.tools.length && env.XAI_TOOLS_DEFAULT !== "false") converted.tools = TOOL_SPECS;
+  let result;
+  try {
+    result = await openAiToolLoop(env, converted.messages, { max_tokens: Number(body.max_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools: converted.tools });
+  } catch (error) {
+    return json({ type: "error", error: { type: "api_error", message: String(error.message || error) } }, 502);
+  }
+  const message = (result.choices && result.choices[0] && result.choices[0].message) || {};
+  const content = message.content || "";
+  const usage = result.usage || {};
+  const pricing = priceUsage(messageChars(converted.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak());
+  let billing = null;
+  try { billing = await bill(token, pricing, env); } catch (error) { billing = { error: String(error.message || error) }; }
+  await appendUsage(env, account.login, {
+    at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
+    completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: 0,
+    input_chars: messageChars(converted.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
+    peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error)
+  });
+  const blocks = [];
+  if (message.tool_calls && message.tool_calls.length) {
+    for (const call of message.tool_calls) {
+      let args = {};
+      try { args = JSON.parse(call.function.arguments || "{}"); } catch (error) {}
+      blocks.push({ type: "tool_use", id: call.id, name: call.function.name, input: args });
+    }
+    blocks.push({ type: "text", text: content || "" });
+  } else {
+    blocks.push({ type: "text", text: content });
+  }
+  return json({
+    id: "msg_" + crypto.randomUUID().replace(/-/g, ""), type: "message", role: "assistant", model: body.model || MODEL_ID,
+    content: blocks, stop_reason: message.tool_calls && message.tool_calls.length ? "tool_use" : "end_turn", stop_sequence: null,
+    usage: { input_tokens: Number(usage.prompt_tokens) || 0, output_tokens: Number(usage.completion_tokens) || 0 },
+    xai_billing: { ...pricing, billed: Boolean(billing && !billing.error), error: billing && billing.error ? billing.error : undefined }
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token", "access-control-allow-methods": "GET, POST, OPTIONS" } });
+    if (url.pathname === "/" || url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true });
+    if (url.pathname === "/api-docs" || url.pathname === "/api-docs/") return new Response(docsHtml, { headers: { "content-type": "text/html; charset=utf-8", "access-control-allow-origin": "*" } });
+    if (url.pathname === "/v1/models" && request.method === "GET") return json({ object: "list", data: [{ id: MODEL_ID, object: "model", owned_by: "xring", created: 0 }] });
+    if (url.pathname === "/api/me/usage" && request.method === "GET") return await handleUsage(request, env);
+    if (url.pathname === "/api/me/budget") return await handleBudget(request, env);
+    if (url.pathname === "/api/me/apikeys") return await handleApiKeys(request, env);
+    const keyMatch = url.pathname.match(/^\/api\/me\/apikeys\/([^/]+)$/);
+    if (keyMatch && request.method === "DELETE") return await handleApiKeyDelete(request, env, keyMatch[1]);
+    if (url.pathname === "/v1/chat/completions" && request.method === "POST") return await handleOpenAI(request, env);
+    if (url.pathname === "/v1/messages" && request.method === "POST") return await handleAnthropic(request, env);
+    if (url.pathname === "/v1/chat/completions" && request.method === "OPTIONS") return new Response(null, { status: 204 });
+    return json({ error: { message: "not found" } }, 404);
+  }
+};
