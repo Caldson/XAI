@@ -188,8 +188,8 @@ def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: fl
     return {"content": "", "tool_calls": [], "usage": all_usage}
 
 
-def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
-    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages]
+def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
+    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages] if use_tools else [dict(m) for m in messages]
     return _local_step(working, ctx, max_tokens, temperature)
 
 
@@ -399,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
         temperature = float(body.get("temperature", 0.7))
         ctx = workspace_context(body)
         try:
-            result = local_chat(messages, ctx, max_tokens, temperature)
+            result = local_chat(messages, ctx, max_tokens, temperature, use_tools=bool(body.get("tools")))
         except Exception as error:
             self._json(500, {"error": {"message": str(error), "type": "engine_error"}})
             return

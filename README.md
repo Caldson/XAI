@@ -13,6 +13,7 @@
 - 微调：`model/train.py` 在 CPU 上对语言模型 Linear 层做 LoRA（rank 8、alpha 16）微调，使用 AdamW + 余弦学习率调度 + gradient checkpointing，随后合并 LoRA 导出 `models/xring-ai-0.8b`。
 - 训练过程写入 `training_log.jsonl`，导出元数据写入 `models/xring-ai-0.8b/xai_training_metadata.json`。
 - 云端 API 的模型服务与本地模型分开：本地/外接模型免费，云端调用 `xai.caldson.us.ci/v1/` 使用 VTX 计费。
+- 当前云端 Worker 的实际推理后端是 Cloudflare Workers AI 的 `@cf/qwen/qwen3.8-27b`（通过 `WORKERS_AI_MODEL` 配置；也可切换为 `UPSTREAM_BASE_URL` / DeepSeek / OpenAI 等 upstream）；**XAI Desktop 的本地模型才是本次真实下载并 LoRA 微调的 `xring-ai:0.8b`**。若要把云端也切到自托管的 xring-ai:0.8b，可设置 Worker 的 `UPSTREAM_BASE_URL` 指向本地/自托管 OpenAI 兼容服务。
 
 > 基础模型与训练数据体积较大，不直接提交进仓库。按下面步骤下载后可复现训练。
 
@@ -35,6 +36,14 @@ python model/download_data.py
 ```
 
 训练完成后导出到 `models/xring-ai-0.8b/`。`training_log.jsonl` 记录每一步 loss。
+
+本次实际训练结果（见 `training_log.jsonl`、`model/training_metadata.json`）：
+
+- 40 步，393 个可用样本（max_length 256），LoRA rank 8 / alpha 16
+- 可训练参数 5,111,808 / 总参数 858,097,728（0.596%）
+- CPU fp32，约 987 秒
+- 第 1 步 loss 2.6204 → 第 40 步 loss 2.0715（训练平均约 1.87）
+- 导出的 `models/xring-ai-0.8b/model.safetensors` 约 3.41 GB，已实际用于本地推理和工具调用（含安全模式下“运行命令需确认”的完整流程）
 
 ## 本地运行
 
