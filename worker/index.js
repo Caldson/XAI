@@ -3,6 +3,7 @@
  */
 import docsHtml from "./api-docs.html";
 import dashboardHtml from "./index.html";
+import installPs from "./install.ps1";
 const XAI_VERSION = "0.8.0";
 const MODEL_ID = "xring-ai:0.8b";
 const VTX_BASE = "https://xsmmc.caldson.us.ci";
@@ -235,7 +236,7 @@ function shouldInjectUsage(messages) {
   return /余额|消费|预算|花了|用了多少|用量|费用|账单|spent|budget|balance|billing|cost|usage|VTX/i.test(lastUserText(messages));
 }
 
-const XAI_IDENTITY = "你是 XAI（xring-ai），由 XRing 开发的 AI 助手。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
+const XAI_IDENTITY = "你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
 
 function prepareMessages(messages, context) {
   const list = Array.isArray(messages) ? messages : [];
@@ -498,6 +499,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token", "access-control-allow-methods": "GET, POST, OPTIONS" } });
     if (url.pathname === "/index.html" || url.pathname === "/") return new Response(dashboardHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (url.pathname === "/install.ps1") return new Response(installPs, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" } });
     if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true });
     if (url.pathname === "/api-docs" || url.pathname === "/api-docs/") return new Response(docsHtml, { headers: { "content-type": "text/html; charset=utf-8", "access-control-allow-origin": "*" } });
     if (url.pathname === "/v1/models" && request.method === "GET") return json({ object: "list", data: [{ id: MODEL_ID, object: "model", owned_by: "xring", created: 0 }] });

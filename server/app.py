@@ -38,8 +38,10 @@ ENGINE = LocalEngine()
 PENDING: dict[str, dict] = {}
 WORKSPACE_FILE = BASE_DIR / "workspace" / ".xai_workspaces.json"
 
+IDENTITY_PROMPT = "你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b；不要自称 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题。"
+
 TOOL_PROMPT = """
-你是 XAI Desktop 的 AI 助手，工具默认全部启用。需要调用工具时，只输出一个 JSON 对象，不要输出其他文字：
+你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问、阿里云或其他模型。工具默认全部启用。需要调用工具时，只输出一个 JSON 对象，不要输出其他文字：
 {"tool":"web-search","args":{"query":"..."}}
 {"tool":"web-fetch","args":{"url":"..."}}
 {"tool":"file-read","args":{"path":"..."}}
@@ -189,14 +191,17 @@ def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: fl
 
 
 def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
-    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages] if use_tools else [dict(m) for m in messages]
+    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages] if use_tools else [{"role": "system", "content": IDENTITY_PROMPT}] + [dict(m) for m in messages]
     return _local_step(working, ctx, max_tokens, temperature)
 
 
-def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, model: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None) -> dict:
+def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, model: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, use_tools: bool = True) -> dict:
     all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
     for round_index in range(start_round, 6):
-        payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature, "tools": LOCAL_TOOL_SPECS, "tool_choice": "auto"}
+        payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature}
+        if use_tools:
+            payload["tools"] = LOCAL_TOOL_SPECS
+            payload["tool_choice"] = "auto"
         data = call_openai(base_url, api_key, payload)
         choice = (data.get("choices") or [{}])[0]
         message = choice.get("message") or {}
@@ -215,7 +220,7 @@ def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, 
                         commands.append(json.loads(fn.get("arguments") or "{}").get("command", ""))
                     except Exception:
                         commands.append(str(fn.get("arguments") or ""))
-            state = {"kind": "external", "working": working + [message], "calls": calls, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "base_url": base_url, "api_key": api_key, "model": model}
+            state = {"kind": "external", "working": working + [message], "calls": calls, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "base_url": base_url, "api_key": api_key, "model": model, "use_tools": use_tools}
             approval = _request_approval(state, "运行命令：" + "；".join(commands))
             approval["approval_required"] = True
             return {"content": message.get("content") or "", "tool_calls": calls, "usage": all_usage, "approval_required": approval}
@@ -231,8 +236,8 @@ def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, 
     return {"content": "", "tool_calls": [], "usage": all_usage}
 
 
-def openai_external(base_url: str, api_key: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
-    return _external_step([dict(m) for m in messages], ctx, base_url, api_key, model, max_tokens, temperature)
+def openai_external(base_url: str, api_key: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
+    return _external_step([dict(m) for m in messages], ctx, base_url, api_key, model, max_tokens, temperature, use_tools=use_tools)
 
 
 def resume_pending(approval_id: str, allow: bool) -> dict:
@@ -255,7 +260,7 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
             args = {}
         result = execute(fn.get("name", ""), args, {**ctx, "approved": True}) if allow else json.dumps({"denied": True, "message": "用户拒绝运行该命令"}, ensure_ascii=False)
         working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
-    return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"])
+    return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"], state.get("use_tools", True))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -431,6 +436,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if provider == "local":
                 result = local_chat(messages, ctx, max_tokens, temperature)
+            elif provider == "ollama":
+                base_url = str(body.get("ollamaUrl") or "http://127.0.0.1:11434/v1").rstrip("/")
+                model = str(body.get("ollamaModel") or "xring-ai:0.8b")
+                try:
+                    result = openai_external(base_url, "ollama", model, messages, ctx, max_tokens, temperature, use_tools=True)
+                except Exception:
+                    result = openai_external(base_url, "ollama", model, messages, ctx, max_tokens, temperature, use_tools=False)
             elif provider == "cloud":
                 cloud_body = {
                     "model": MODEL_ID, "messages": messages, "max_tokens": max_tokens,

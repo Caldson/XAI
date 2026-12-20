@@ -30,3 +30,4 @@ hf_upload.log
 .oreq.json
 .oresp.json
 huggingface/__pycache__/
+.install-test/

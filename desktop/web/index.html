@@ -14,6 +14,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .side-scroll{flex:1;overflow:auto;padding:0 8px}.section{padding:0 6px;margin:12px 0 6px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}.section button{border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;padding:2px 5px;border-radius:6px}.section button:hover{background:#eef0f4;color:var(--text)}
 .conv{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:9px;font-size:12.5px;color:#333845;cursor:pointer;margin-bottom:2px}.conv:hover{background:#f0f2f5}.conv.on{background:#e9efff;color:#1d4ed8;font-weight:600}.conv .title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conv .del{border:0;background:transparent;color:#9aa0ab;font-size:14px;padding:0 3px;display:none}.conv:hover .del{display:block}.conv .del:hover{color:var(--red)}
 .ws{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;font-size:12px;color:#444a57}.ws:hover{background:#f0f2f5}.ws .folder{width:17px;height:17px;flex:0 0 17px;color:#8a919e}.ws .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ws .path{color:#9aa0ab;font-size:10px}
+.ws-group{margin-bottom:4px}.ws-head{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;font-size:12.5px;color:#3d4350;cursor:pointer;user-select:none}.ws-head:hover{background:#f0f2f5}.ws-head.active{background:#f4f6fa}.ws-head .chev{width:14px;color:#9aa0ab;font-size:10px;flex:0 0 14px;text-align:center}.ws-head .folder{width:17px;height:17px;flex:0 0 17px;color:#8a919e}.ws-head .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.ws-head .count{font-size:10px;color:#9aa0ab;flex:0 0 auto}.ws-head .add{border:0;background:transparent;color:#9aa0ab;font-size:15px;line-height:1;padding:1px 4px;border-radius:6px;display:none}.ws-head:hover .add{display:block}.ws-head .add:hover{background:#e6e9ef;color:var(--text)}
+.ws-convs{margin:1px 0 5px 14px;padding-left:9px;border-left:1px solid #e9ecf1}.ws-convs .conv{padding:6px 8px;font-size:12px;margin-bottom:1px}.ws-empty{padding:6px 8px;font-size:11px;color:#a2a8b2}
 .side-bottom{padding:10px 12px 12px;border-top:1px solid var(--line);background:#fbfbfc}
 .usage{border:1px solid var(--line);border-radius:11px;padding:10px;margin-bottom:9px;background:#fff;font-size:11.5px;display:none}.usage.on{display:block}.usage .urow{display:flex;justify-content:space-between;margin:3px 0;color:var(--muted)}.usage .urow b{color:var(--text)}.usage .ulink{display:flex;gap:6px;margin-top:7px}.usage .ulink button{flex:1;font-size:11px;padding:5px 7px;border:1px solid var(--line);background:#fff;border-radius:7px}
 .account{display:flex;align-items:center;gap:9px}.avatar{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-weight:750;font-size:12px;flex:0 0 30px}.acc-main{flex:1;min-width:0}.acc-name{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 8px;font-size:11px;color:#3c4250}.acc-btn:hover{border-color:#cfd4dd}
@@ -43,10 +45,8 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
     <div class="brand"><span class="logo">X</span><span>XAI</span><small>Desktop</small></div>
     <button class="new-chat" id="newChat">＋ 新对话</button>
     <div class="side-scroll">
-      <div class="section"><span>对话</span></div>
-      <div id="convList"></div>
       <div class="section"><span>工作区</span><button id="addWorkspace" title="添加工作区文件夹">＋</button></div>
-      <div id="wsList"></div>
+      <div id="wsGroups"></div>
     </div>
     <div class="side-bottom">
       <div class="usage" id="usageCard">
@@ -74,6 +74,7 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
       <select class="model-select" id="providerSelect">
         <option value="cloud">云端 xring-ai:0.8b</option>
         <option value="local">本地 xring-ai:0.8b</option>
+        <option value="ollama">Ollama xring-ai:0.8b</option>
         <option value="external">外部模型…</option>
       </select>
       <button class="icon-btn" id="settingsBtn">设置</button>
@@ -145,46 +146,96 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
 <script>
 const $ = (id) => document.getElementById(id);
 const MODE_LABELS = { "read-only": "只读", "sandbox-workspace-access": "安全读写（命令需确认）", "workspace-access": "读写（默认）", "sandbox-full-access": "安全完全（命令需确认）", "full-access": "完全" };
-const LS = { convs: "xai_desktop_convs", token: "xai_desktop_token", mode: "xai_desktop_mode", provider: "xai_desktop_provider", ext: "xai_desktop_ext" };
+const LS = { convs: "xai_desktop_convs", token: "xai_desktop_token", mode: "xai_desktop_mode", provider: "xai_desktop_provider", ext: "xai_desktop_ext", activeWs: "xai_desktop_active_ws", collapsed: "xai_desktop_ws_collapsed" };
 let token = localStorage.getItem(LS.token) || "";
 let mode = localStorage.getItem(LS.mode) || "workspace-access";
 let provider = localStorage.getItem(LS.provider) || (token ? "cloud" : "local");
 let external = JSON.parse(localStorage.getItem(LS.ext) || '{"baseUrl":"","apiKey":"","model":""}');
 let workspaces = [];
 let conversations = JSON.parse(localStorage.getItem(LS.convs) || "[]");
+let activeWorkspace = localStorage.getItem(LS.activeWs) || "";
+let collapsed = JSON.parse(localStorage.getItem(LS.collapsed) || "{}");
 let currentId = null, pendingFiles = [], busy = false, account = null;
 function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("on"), 2600); }
 function saveConvs() { localStorage.setItem(LS.convs, JSON.stringify(conversations.slice(0, 30))); }
 function current() { return conversations.find((c) => c.id === currentId) || null; }
-function newConversation() {
-  const conv = { id: uid(), title: "新对话", messages: [], createdAt: Date.now() };
-  conversations.unshift(conv); currentId = conv.id; saveConvs(); renderAll(); $("input").focus();
+function saveCollapsed() { localStorage.setItem(LS.collapsed, JSON.stringify(collapsed)); }
+function saveActiveWorkspace() { localStorage.setItem(LS.activeWs, activeWorkspace || ""); }
+function normalizedWorkspace() {
+  if (!workspaces.length) return "";
+  if (activeWorkspace && workspaces.includes(activeWorkspace)) return activeWorkspace;
+  activeWorkspace = workspaces[0];
+  return activeWorkspace;
+}
+function migrateConversations() {
+  if (!workspaces.length) return;
+  let changed = false;
+  for (const conv of conversations) {
+    if (!conv.workspace || !workspaces.includes(conv.workspace)) {
+      conv.workspace = workspaces.includes(activeWorkspace) ? activeWorkspace : workspaces[0];
+      changed = true;
+    }
+  }
+  if (changed) saveConvs();
+}
+function newConversation(workspacePath) {
+  const ws = (workspacePath && workspaces.includes(workspacePath)) ? workspacePath : normalizedWorkspace();
+  const conv = { id: uid(), title: "新对话", messages: [], workspace: ws, createdAt: Date.now() };
+  conversations.unshift(conv); currentId = conv.id;
+  if (ws) { activeWorkspace = ws; collapsed[ws] = false; saveCollapsed(); saveActiveWorkspace(); }
+  saveConvs(); renderAll(); $("input").focus();
 }
 function ensureConversation() { if (!current()) { newConversation(); } return current(); }
-function switchConversation(id) { currentId = id; pendingFiles = []; renderAll(); }
+function switchConversation(id) {
+  currentId = id;
+  const conv = conversations.find((c) => c.id === id);
+  if (conv && conv.workspace) { activeWorkspace = conv.workspace; collapsed[conv.workspace] = false; saveCollapsed(); saveActiveWorkspace(); }
+  pendingFiles = []; renderAll();
+}
 function deleteConversation(id) {
   conversations = conversations.filter((c) => c.id !== id);
-  if (currentId === id) currentId = conversations[0] ? conversations[0].id : null;
+  if (currentId === id) {
+    currentId = conversations[0] ? conversations[0].id : null;
+    if (conversations[0] && conversations[0].workspace) { activeWorkspace = conversations[0].workspace; saveActiveWorkspace(); }
+  }
   saveConvs(); renderAll();
 }
+function workspaceName(path) { return path.split(/[\\/]/).filter(Boolean).pop() || path; }
+function toggleWorkspace(path) {
+  collapsed[path] = !collapsed[path];
+  if (!collapsed[path]) { activeWorkspace = path; saveActiveWorkspace(); }
+  saveCollapsed(); renderSidebar();
+}
 function renderSidebar() {
-  const list = $("convList"); list.innerHTML = "";
-  if (!conversations.length) { list.innerHTML = '<div style="padding:7px 9px;font-size:11.5px;color:#9aa0ab">还没有对话</div>'; }
-  for (const conv of conversations) {
-    const div = document.createElement("div"); div.className = "conv" + (conv.id === currentId ? " on" : "");
-    div.innerHTML = '<span class="title">' + esc(conv.title || "新对话") + '</span><button class="del" title="删除">×</button>';
-    div.onclick = () => switchConversation(conv.id);
-    div.querySelector(".del").onclick = (e) => { e.stopPropagation(); if (confirm("删除这个对话？")) deleteConversation(conv.id); };
-    list.appendChild(div);
+  const groups = $("wsGroups"); groups.innerHTML = "";
+  if (!workspaces.length) {
+    groups.innerHTML = '<div class="ws-empty">还没有工作区，点击右上角 ＋ 添加。</div>';
   }
-  const ws = $("wsList"); ws.innerHTML = "";
   for (const path of workspaces) {
-    const name = path.split(/[\\/]/).filter(Boolean).pop() || path;
-    const div = document.createElement("div"); div.className = "ws"; div.title = path;
-    div.innerHTML = '<span class="folder">▱</span><span class="name">' + esc(name) + '</span><span class="path">工作区</span>';
-    ws.appendChild(div);
+    const name = workspaceName(path);
+    const convs = conversations.filter((c) => (c.workspace || workspaces[0]) === path);
+    const isCollapsed = !!collapsed[path];
+    const group = document.createElement("div"); group.className = "ws-group";
+    const head = document.createElement("div"); head.className = "ws-head" + (path === activeWorkspace ? " active" : ""); head.title = path;
+    head.innerHTML = '<span class="chev">' + (isCollapsed ? "▸" : "▾") + '</span><span class="folder">▱</span><span class="name">' + esc(name) + '</span><span class="count">' + convs.length + '</span><button class="add" title="在这个工作区新建对话">＋</button>';
+    head.onclick = () => toggleWorkspace(path);
+    head.querySelector(".add").onclick = (e) => { e.stopPropagation(); newConversation(path); };
+    group.appendChild(head);
+    if (!isCollapsed) {
+      const box = document.createElement("div"); box.className = "ws-convs";
+      if (!convs.length) box.innerHTML = '<div class="ws-empty">还没有对话</div>';
+      for (const conv of convs) {
+        const div = document.createElement("div"); div.className = "conv" + (conv.id === currentId ? " on" : "");
+        div.innerHTML = '<span class="title">' + esc(conv.title || "新对话") + '</span><button class="del" title="删除">×</button>';
+        div.onclick = () => switchConversation(conv.id);
+        div.querySelector(".del").onclick = (e) => { e.stopPropagation(); if (confirm("删除这个对话？")) deleteConversation(conv.id); };
+        box.appendChild(div);
+      }
+      group.appendChild(box);
+    }
+    groups.appendChild(group);
   }
   $("modeSelect").value = mode; $("providerSelect").value = provider;
   $("modeHint").textContent = "工具已启用 · " + (MODE_LABELS[mode] || mode);
@@ -196,7 +247,7 @@ function renderAccount() {
     box.innerHTML = '<span class="avatar">' + esc(name.slice(0, 1).toUpperCase()) + '</span><div class="acc-main"><div class="acc-name">' + esc(name) + '</div><div class="acc-sub">已连接 xai.caldson.us.ci</div></div><button class="acc-btn" id="logoutBtn">退出</button>';
     $("logoutBtn").onclick = () => { token = ""; account = null; localStorage.removeItem(LS.token); $("usageCard").classList.remove("on"); if (provider === "cloud") { provider = "local"; localStorage.setItem(LS.provider, provider); } renderAccount(); renderSidebar(); fetchUsage(); };
   } else {
-    box.innerHTML = '<span class="avatar">?</span><div class="acc-main"><div class="acc-name">未登录云端</div><div class="acc-sub">本地模型可直接使用</div></div><button class="acc-btn" id="loginCloud">登录 / Key</button>';
+    box.innerHTML = '<span class="avatar">?</span><div class="acc-main"><div class="acc-name">未登录云端</div><div class="acc-sub">本地 / Ollama 可直接使用</div></div><button class="acc-btn" id="loginCloud">登录 / Key</button>';
     $("loginCloud").onclick = () => openAuth();
   }
 }
@@ -287,7 +338,7 @@ async function sendMessage() {
   if (conv.title === "新对话") conv.title = (text || pendingFiles[0]?.path || "新对话").slice(0, 40);
   pendingFiles = []; $("input").value = ""; autoGrow(); busy = true; saveConvs(); renderAll();
   try {
-    const response = await fetch("/api/ui/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, messages: buildApiMessages(conv), mode, workspaces, token, baseUrl: external.baseUrl, apiKey: external.apiKey, model: external.model, max_tokens: 512, temperature: 0.7 }) });
+    const response = await fetch("/api/ui/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, messages: buildApiMessages(conv), mode, workspaces, token, baseUrl: external.baseUrl, apiKey: external.apiKey, model: external.model, ollamaUrl: "http://127.0.0.1:11434/v1", ollamaModel: "xring-ai:0.8b", max_tokens: 512, temperature: 0.7 }) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error?.message || "请求失败");
     const result = data.result || {};
@@ -329,7 +380,7 @@ async function addWorkspace() {
     const res = await fetch("/api/ui/workspaces", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error?.message || "添加失败");
-    workspaces = data.workspaces || workspaces; $("workspacePath").value = ""; $("workspaceModal").classList.remove("on"); renderSidebar();
+    workspaces = data.workspaces || workspaces; activeWorkspace = workspaces[workspaces.length - 1] || activeWorkspace; collapsed[activeWorkspace] = false; saveActiveWorkspace(); saveCollapsed(); $("workspacePath").value = ""; $("workspaceModal").classList.remove("on"); renderSidebar();
   } catch (e) { $("workspaceErr").textContent = e.message; $("workspaceErr").classList.add("on"); }
 }
 async function attachFile() {
@@ -365,14 +416,23 @@ async function openBudget() {
   $("budgetModal").classList.add("on");
 }
 async function boot() {
-  if (!conversations.length) newConversation(); else { currentId = conversations[0].id; }
+  const urlProvider = new URLSearchParams(location.search).get("provider");
+  if (urlProvider && ["cloud", "local", "ollama", "external"].includes(urlProvider)) { provider = urlProvider; localStorage.setItem(LS.provider, provider); }
   await loadWorkspaces();
+  normalizedWorkspace();
+  migrateConversations();
+  if (conversations.length) {
+    currentId = conversations[0].id;
+    if (conversations[0].workspace) activeWorkspace = conversations[0].workspace;
+  } else {
+    newConversation(activeWorkspace);
+  }
   renderAll();
   if (token) { await fetchUsage(); }
-  try { const res = await fetch("/api/status"); const data = await res.json(); $("engineStatus").textContent = data.engine?.available ? (data.engine.loaded ? "已加载：" + data.engine.loaded_from : "可用：首次对话时加载模型 " + data.model) : "未找到模型文件，请先完成训练或下载模型"; } catch (e) { $("engineStatus").textContent = "无法连接本地服务"; }
+  try { const res = await fetch("/api/status"); const data = await res.json(); $("engineStatus").textContent = data.engine?.available ? (data.engine.loaded ? "已加载：" + data.engine.loaded_from : "可用：首次对话时加载模型 " + data.model) : "未找到本地模型文件；可使用 Ollama、云端或外部模型。"; } catch (e) { $("engineStatus").textContent = "无法连接本地服务"; }
   fetchUsage();
 }
-$("newChat").onclick = newConversation;
+$("newChat").onclick = () => newConversation(activeWorkspace);
 $("send").onclick = sendMessage;
 $("input").addEventListener("input", autoGrow);
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); } });

@@ -22,7 +22,7 @@ service = "vtx-api"
 
 [[rules]]
 type = "Text"
-globs = ["**/*.html"]
+globs = ["**/*.html", "**/*.ps1"]
 fallthrough = true
 
 [[kv_namespaces]]

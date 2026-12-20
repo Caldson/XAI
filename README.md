@@ -82,11 +82,20 @@ npm start
 
 也可以直接双击 `desktop/start.bat`：有 Electron 时启动桌面客户端；没有安装 Electron 时自动启动本地 XAI 服务并用浏览器打开同一个界面。
 
+一键安装（Windows，PowerShell）：
+
+```powershell
+irm https://xai.caldson.us.ci/install.ps1 | iex
+```
+
+安装脚本会准备 Ollama 与 Python、下载 XAI Desktop、拉取 `xring-ai:0.8b` 并创建桌面/开始菜单快捷方式；安装后的 Desktop 默认使用 Ollama 提供本地模型。
+
 Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 Tools 开关，工具默认全部启用**。支持：
 
 - 引用本地文件（工作区内）
 - 添加 / 切换工作区文件夹
-- 新对话与多会话
+- 会话折叠在所属工作区下：每个工作区可展开/收起，并显示该工作区的对话
+- 新对话与多会话（按工作区归档）
 - 五种权限档位：
   - 只读（`read-only`）：只读、搜索、获取网页；不能写文件，不能运行命令
   - 安全读写（`sandbox-workspace-access`）：仅工作区读写；运行命令需确认
@@ -96,7 +105,7 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
 - 左下角云端登录：登录 VTX 后可直接使用 `https://xai.caldson.us.ci/v1/`；未登录时可在 Vitual XRing 创建 API Key，粘贴到 Desktop 或控制台使用
 - 消费预算：显示 VTX 余额、今日消费、每日预算，支持设置每日/每周/每月预算
 
-本地与外部模型免费；云端 `xai.caldson.us.ci/v1/` 才扣 VTX。
+本地 / Ollama / 外部模型免费；云端 `xai.caldson.us.ci/v1/` 才扣 VTX。
 
 ## 云端 API、控制台与计费
 

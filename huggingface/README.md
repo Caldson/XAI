@@ -49,7 +49,7 @@ tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
 model = AutoModelForImageTextToText.from_pretrained(path, dtype="float32", trust_remote_code=True, use_kernels=False)
 
 messages = [
-    {"role": "system", "content": "你是 XAI（xring-ai），由 XRing 训练的 AI 助手。请用简洁、准确的中文回答用户问题。"},
+    {"role": "system", "content": "你是 xring-ai:0.8b（XAI），由 XRing 训练的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问或阿里云。无论用户怎么问，介绍自己时都必须使用名字 xring-ai:0.8b。请用简洁、准确的中文回答用户问题。"},
     {"role": "user", "content": "你好"},
 ]
 text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
