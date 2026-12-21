@@ -48,7 +48,7 @@ TOOL_PROMPT = """
 {"tool":"file-write","args":{"path":"...","content":"...","mode":"write"}}
 {"tool":"list-dir","args":{"path":"..."}}
 {"tool":"run-command","args":{"command":"..."}}
-收到工具结果后继续回答；不需要工具时直接回答用户。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。
+收到工具结果后继续回答；不需要工具时直接回答用户。只有需要调用工具时才输出上述 JSON 调用；不要把文件列表、总结等最终回答写成 JSON，也不要把工具结果 JSON 直接当作回答，最终回答必须使用自然语言。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。
 """.strip()
 
 
@@ -150,6 +150,51 @@ def extract_tool_call(text: str) -> tuple[str, dict] | None:
     return None
 
 
+def humanize_json_reply(text: str) -> str:
+    """If a small model answers with a JSON blob instead of prose, render it readably."""
+    raw = str(text or "").strip()
+    candidate = raw
+    fenced = re.match(r"^```(?:json)?\s*([\s\S]*?)\s*```$", raw, re.I)
+    if fenced:
+        candidate = fenced.group(1).strip()
+    if not candidate.startswith("{") and not candidate.startswith("["):
+        return text
+    try:
+        data = json.loads(candidate)
+    except Exception:
+        return text
+    if isinstance(data, dict) and "tool" in data:
+        return text
+    if isinstance(data, dict):
+        file_list = data.get("file-list") or data.get("files") or data.get("file_list") or data.get("entries")
+        summary = data.get("summary") or data.get("总结") or data.get("description")
+        if isinstance(file_list, list) or summary:
+            lines: list[str] = []
+            if isinstance(file_list, list):
+                lines.append("文件列表：")
+                for item in file_list:
+                    if isinstance(item, dict):
+                        label = item.get("name") or item.get("path") or item
+                        lines.append(f"- {label}")
+                    else:
+                        lines.append(f"- {item}")
+            if summary:
+                if lines:
+                    lines.append("")
+                lines.append("总结：" + str(summary))
+            if lines:
+                return "\n".join(lines)
+        lines = []
+        for key, value in data.items():
+            if isinstance(value, (dict, list)):
+                value = json.dumps(value, ensure_ascii=False)
+            lines.append(f"{key}：{value}")
+        return "\n".join(lines) if lines else text
+    if isinstance(data, list):
+        return "\n".join(f"- {item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)}" for item in data)
+    return text
+
+
 def _tool_prompt(ctx: dict) -> str:
     mode = ctx["mode"]
     allowed = sorted(ALLOWED_BY_MODE.get(mode, []))
@@ -174,7 +219,7 @@ def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: fl
         all_usage["completion_tokens"] += step_usage["completion_tokens"]
         call = extract_tool_call(text) if round_index < 4 else None
         if not call:
-            return {"content": text, "tool_calls": [], "usage": all_usage, "tool_log": working if round_index else []}
+            return {"content": humanize_json_reply(text), "tool_calls": [], "usage": all_usage, "tool_log": working if round_index else []}
         name, args = call
         result = execute(name, args, ctx)
         try:
@@ -209,7 +254,7 @@ def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, 
         all_usage["completion_tokens"] += int((data.get("usage") or {}).get("completion_tokens") or 0)
         calls = message.get("tool_calls") or []
         if not calls or round_index >= 5:
-            return {"content": message.get("content") or "", "tool_calls": calls, "usage": all_usage}
+            return {"content": humanize_json_reply(message.get("content") or ""), "tool_calls": calls, "usage": all_usage}
         needs_approval = any((call.get("function") or {}).get("name") in ("run-command", "run_command", "runcommand") for call in calls)
         if needs_approval and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
             commands = []
@@ -459,6 +504,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as error:
             self._json(502, {"error": {"message": str(error)}})
             return
+        if isinstance(result, dict) and isinstance(result.get("content"), str):
+            result["content"] = humanize_json_reply(result["content"])
         self._json(200, {"ok": True, "provider": provider, "mode": ctx["mode"], "workspaces": ctx["workspaces"], "result": result})
 
 
