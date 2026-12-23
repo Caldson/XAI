@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XAI API Docs</title><style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:Inter,"Microsoft YaHei",sans-serif;line-height:1.7}.wrap{max-width:920px;margin:0 auto;padding:40px 22px}h1{font-size:34px;letter-spacing:-.03em}h2{margin-top:32px;border-bottom:1px solid #30363d;padding-bottom:8px}code{background:#161b22;padding:2px 6px;border-radius:5px;color:#79c0ff}pre{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px;overflow:auto;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #30363d;padding:8px 10px;font-size:12px;text-align:left}a{color:#58a6ff}.tag{display:inline-block;padding:3px 8px;border-radius:999px;background:#1f6feb33;color:#79c0ff;font-size:11px;margin-right:6px}</style></head><body><div class="wrap">
-<h1>XAI API</h1><p><span class="tag">xring-ai:0.8b</span><span class="tag">OpenAI Chat Completions</span><span class="tag">Anthropic Messages</span></p>
+<h1>XAI API</h1><p><span class="tag">xring-ai1.0:0.8b</span><span class="tag">OpenAI Chat Completions</span><span class="tag">Anthropic Messages</span></p>
 <p>Base URL：<code>https://xai.caldson.us.ci/v1/</code><br>本地 Base URL：<code>http://127.0.0.1:4350/v1/</code>（备用 4372 / 5050 / 8080）<br>文档：<code>https://xai.caldson.us.ci/api-docs/</code><br>控制台：<code>https://xai.caldson.us.ci/index.html</code></p>
-<p>云端推理优先使用真实的 <code>xring-ai:0.8b</code>（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（<code>@cf/mistral/mistral-7b-instruct-v0.2-lora</code> + LoRA <code>xring-ai-zh</code>）。响应中的 <code>xai_backend</code>（<code>upstream</code> / <code>workers-ai</code>）与 <code>GET /health</code> 会标明实际后端。本地 XAI Desktop 运行本仓库微调的 <code>Qwen3.5-0.8B</code>。API 模型 ID 统一为 <code>xring-ai:0.8b</code>。</p>
+<p>云端推理优先使用真实的 <code>xring-ai1.0:0.8b</code>（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（<code>@cf/mistral/mistral-7b-instruct-v0.2-lora</code> + LoRA <code>xring-ai-zh</code>）。响应中的 <code>xai_backend</code>（<code>upstream</code> / <code>workers-ai</code>）与 <code>GET /health</code> 会标明实际后端。本地 XAI Desktop 运行本仓库微调的 <code>Qwen3.5-0.8B</code>。API 模型 ID 统一为 <code>xring-ai1.0:0.8b</code>。</p>
 <h2>认证</h2><p>云端 API 使用 VTX Token，或使用在 XAI 控制台 / Vitual XRing 创建的 API Key：<code>Authorization: Bearer &lt;VTX_TOKEN 或 xai_...&gt;</code>，或 <code>x-api-key: ...</code>。本地 API 无需认证。</p><p>API Key 只完整显示一次；在控制台可创建、查看和撤销。调用仍从绑定账户余额扣费。</p>
 <h2>控制台 / 用量 / 预算</h2><p><a href="/index.html">XAI 控制台</a> 使用 VTX 登录，支持：</p><ul><li>消费记录：24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义</li><li>Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额</li><li>创建 / 撤销 API Key</li><li>设置每日 / 每周 / 每月预算（0 为不限制）</li><li>查看 API 文档</li></ul>
 <pre>GET  /api/me/usage?range=30d&from=&lt;ms&gt;&amp;to=&lt;ms&gt;
@@ -12,26 +12,26 @@ POST /api/me/apikeys   {"name":"XAI Desktop"}
 DELETE /api/me/apikeys/&lt;id&gt;</pre>
 <p>预算超限时云端请求返回 <code>402</code>（<code>budget_exceeded</code>）。云端模型会自动读取当前余额、今日/30 天/累计消费与预算，可直接回答消费相关问题。</p>
 <h2>模型</h2><pre>GET /v1/models
-{"object":"list","data":[{"id":"xring-ai:0.8b","object":"model","owned_by":"xring"}]}</pre>
+{"object":"list","data":[{"id":"xring-ai1.0:0.8b","object":"model","owned_by":"xring"}]}</pre>
 <h2>OpenAI Chat Completions</h2><pre>POST /v1/chat/completions
 Authorization: Bearer &lt;VTX_TOKEN 或 xai_...&gt;
 Content-Type: application/json
 
-{"model":"xring-ai:0.8b","messages":[{"role":"user","content":"你好"}],"max_tokens":512,"temperature":0.7}</pre>
+{"model":"xring-ai1.0:0.8b","messages":[{"role":"user","content":"你好"}],"max_tokens":512,"temperature":0.7}</pre>
 <p>支持 <code>tools</code>、<code>tool_choice</code>、<code>stream: true</code>（SSE）。仅支持文本，不支持图像输入。</p>
 <h2>Anthropic Messages</h2><pre>POST /v1/messages
 x-api-key: &lt;VTX_TOKEN 或 xai_...&gt;
 anthropic-version: 2023-06-01
 content-type: application/json
 
-{"model":"xring-ai:0.8b","max_tokens":512,"messages":[{"role":"user","content":"你好"}]}</pre>
+{"model":"xring-ai1.0:0.8b","max_tokens":512,"messages":[{"role":"user","content":"你好"}]}</pre>
 <p>Anthropic 协议支持 Tools。</p>
 <h2>内置 Tools</h2><p>云端：</p><ul><li><code>web-search</code>：搜索互联网，优先 Bing，备选百度。</li><li><code>web-fetch</code>：获取网页正文。</li></ul>
 <p>XAI Desktop 本地 / 外部模型（工具始终启用）：</p><ul><li><code>web-search</code>、<code>web-fetch</code>、<code>list-dir</code></li><li><code>file-read</code>：<code>path</code>、可选 <code>start_line</code> / <code>end_line</code>；<code>file-write</code>：<code>description</code>、<code>path</code>、<code>content</code>、可选 <code>mode</code></li><li><code>run-command</code>：<code>description</code>、<code>command</code>，使用 PowerShell 执行；安全模式需确认</li><li><code>git-commit</code>（<code>description</code>、<code>message</code>）、<code>git-push</code> / <code>git-fetch</code> / <code>git-pull</code>（<code>description</code>，可选 <code>remote</code> / <code>branch</code>）；安全模式需确认</li></ul><p>调用工具时，Desktop 会在回答上方显示工具行（写入 <code>+N -M</code> 或「二进制」、读取起止行、执行命令 PowerShell 标记、Git 操作），点击「▽详情」可查看输出与 commit 编号/名称/描述。</p>
 <table><tr><th>XAI Desktop 权限档位</th><th>说明</th></tr><tr><td>只读（read-only）</td><td>只读、搜索、获取网页；不能写文件，不能运行命令或 git 操作</td></tr><tr><td>安全读写（sandbox-workspace-access）</td><td>仅工作区读写；运行命令、git 提交/推送/拉取/获取需确认</td></tr><tr><td>读写（workspace-access，默认）</td><td>仅工作区读写；可运行命令和 git 操作</td></tr><tr><td>安全完全（sandbox-full-access）</td><td>任意路径读写；运行命令、git 提交/推送/拉取/获取需确认</td></tr><tr><td>完全（full-access）</td><td>任意路径读写；可运行命令和 git 操作</td></tr></table>
 <p>Desktop 为浅色客户端，不提供 Tools 开关；支持引用文件、添加工作区文件夹、新对话/多对话、会话折叠在所属工作区下。本地与外部模型免费；云端需登录 VTX 或在 Vitual XRing 创建 API Key。</p>
 <h2>能力</h2><table><tr><th>能力</th><th>支持</th></tr><tr><td>文本</td><td>支持</td></tr><tr><td>图像</td><td>不支持</td></tr><tr><td>Anthropic Tools</td><td>支持</td></tr></table>
-<h2>计费（仅云端 API）</h2><p>按 Asia/Shanghai：峰为周一~周五 9:00~12:59、16:00~17:59，价格 2 倍；其余为谷，原价。</p><table><tr><th>项目</th><th>单价</th></tr><tr><td>输入</td><td>0.01 VTX / 100 字符</td></tr><tr><td>输出</td><td>0.01 VTX / 100 字符</td></tr><tr><td>Token</td><td>0.01 VTX / 10000 tok</td></tr><tr><td>算力</td><td>0.05 VTX / 10000 tok</td></tr><tr><td>缓存命中</td><td>0.01 VTX / 10000 缓存命中 tok</td></tr></table>
-<p>扣款标题：<code>XAI信息峰</code> / <code>XAI信息谷</code>；描述：<code>输入{x} VTX 输出 {y} VTX</code>。本地 XAI Desktop 使用本地或外部模型免费；云端 API 才扣 VTX。</p>
+<h2>计费（仅云端 API）</h2><p>当前模型 <code>xring-ai1.0:0.8b</code>：<b>2027-01-10 23:59:59（Asia/Shanghai）前限时免费</b>，不扣 VTX；限免结束后输入 <b>0.05 VTX / 字符</b>、输出 <b>0.05 VTX / 字符</b>，不区分峰谷，向上取整到 0.01 VTX。</p><table><tr><th>响应字段</th><th>含义</th></tr><tr><td><code>xai_billing.free</code></td><td>是否处于限免期</td></tr><tr><td><code>xai_billing.free_until</code></td><td>限免截止时间</td></tr><tr><td><code>xai_billing.charge_cents</code> / <code>charge</code></td><td>本次实际扣费（限免期间为 0）</td></tr><tr><td><code>xai_billing.title</code> / <code>description</code></td><td>扣款记录标题与描述</td></tr></table>
+<p>限免期间扣款标题：<code>XRing AI 1.0 限时免费</code>；限免结束后标题：<code>XRing AI 1.0</code>。本地 XAI Desktop 使用本地或外部模型免费；云端 API 才扣 VTX。</p>
 <h2>错误</h2><pre>400 bad_request / 401 unauthorized / 402 insufficient_funds 或 budget_exceeded / 429 rate_limited / 500 upstream_error</pre>
 <p><a href="/">返回 XAI</a></p></div></body></html>

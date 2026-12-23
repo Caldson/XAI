@@ -1,4 +1,4 @@
-"""Local inference for xring-ai:0.8b (Qwen3.5-0.8B LoRA merged model)."""
+"""Local inference for xring-ai1.0:0.8b (Qwen3.5-0.8B LoRA merged model)."""
 from __future__ import annotations
 
 import json
@@ -38,7 +38,7 @@ class LocalEngine:
             self.loaded_from = str(path)
             break
         if self.model is None:
-            raise RuntimeError("xring-ai:0.8b model files not found")
+            raise RuntimeError("xring-ai1.0:0.8b model files not found")
 
     def chat(self, messages: list[dict], max_tokens: int = 256, temperature: float = 0.7) -> tuple[str, dict]:
         import torch

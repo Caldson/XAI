@@ -1,4 +1,4 @@
-"""XAI (xring-ai:0.8b) LoRA 微调脚本.
+"""XAI (xring-ai1.0:0.8b) LoRA 微调脚本.
 
 基础模型：Qwen/Qwen3.5-0.8B
 训练数据：shibing624/alpaca-zh（alpaca_gpt4_data_zh.json，48,818 条指令数据）
@@ -28,7 +28,7 @@ DATA_FILE = ROOT / "data" / "alpaca_gpt4_data_zh.json"
 OUT_DIR = ROOT / "models" / "xring-ai-0.8b"
 LOG_FILE = ROOT / "training_log.jsonl"
 
-SYSTEM_PROMPT = "你是 XAI（xring-ai:0.8b），由 XRing 训练的 AI 助手。请用简洁、准确的中文回答用户问题。"
+SYSTEM_PROMPT = "你是 XAI（xring-ai1.0:0.8b），由 XRing 训练的 AI 助手。请用简洁、准确的中文回答用户问题。"
 random.seed(42)
 torch.manual_seed(42)
 torch.set_num_threads(max(1, min(12, os.cpu_count() or 4)))
@@ -246,14 +246,14 @@ def main() -> int:
         print("[XAI] 训练完成（--no-export，不导出模型）")
         return 0
     output_dir = Path(args.output_dir)
-    print("[XAI] 训练完成，合并 LoRA 并导出 xring-ai:0.8b ...")
+    print("[XAI] 训练完成，合并 LoRA 并导出 xring-ai1.0:0.8b ...")
     merged = merge_lora(model)
     print(f"[XAI] 已合并 {merged} 个 LoRA 层，保存到 {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(str(output_dir), safe_serialization=True)
     tokenizer.save_pretrained(str(output_dir))
     metadata = {
-        "model_id": "xring-ai:0.8b",
+        "model_id": "xring-ai1.0:0.8b",
         "base_model": "Qwen/Qwen3.5-0.8B",
         "dataset": "shibing624/alpaca-zh",
         "dataset_file": "alpaca_gpt4_data_zh.json",

@@ -6,7 +6,7 @@
 #   1. Installs Ollama (winget, or the official installer) if missing.
 #   2. Installs Python 3.12 (winget) if missing.
 #   3. Downloads the XAI Desktop source from GitHub.
-#   4. Pulls the xring-ai:0.8b model from Ollama and tags it locally.
+#   4. Pulls the xring-ai1.0:0.8b model from Ollama and tags it locally.
 #   5. Creates an "XAI Desktop" launcher + desktop / Start Menu shortcuts.
 #
 # Optional flags when running the script directly:
@@ -15,8 +15,8 @@
 [CmdletBinding()]
 param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "XAI"),
-    [string]$Model = "xring-ai:0.8b",
-    [string]$OllamaRemoteModel = "minecraftcaldson/xring-ai:0.8b",
+    [string]$Model = "xring-ai1.0:0.8b",
+    [string]$OllamaRemoteModel = "minecraftcaldson/xring-ai1.0:0.8b",
     [switch]$NoLaunch,
     [switch]$DryRun
 )
@@ -209,7 +209,7 @@ function New-Shortcut([string]$ShortcutPath, [string]$Target, [string]$WorkDir, 
 
 Write-Host ""
 Write-Host "==============================================" -ForegroundColor DarkCyan
-Write-Host "  XAI Desktop installer  -  xring-ai:0.8b" -ForegroundColor Cyan
+Write-Host "  XAI Desktop installer  -  xring-ai1.0:0.8b" -ForegroundColor Cyan
 Write-Host "==============================================" -ForegroundColor DarkCyan
 if ($DryRun) { Write-Host "DRY RUN: no changes will be made." -ForegroundColor Yellow }
 Write-Host "Install directory: $InstallDir"
@@ -223,10 +223,10 @@ if (-not $DryRun) {
     $launcher = Create-Launcher $python
     $desktop = [Environment]::GetFolderPath("Desktop")
     $startMenu = [Environment]::GetFolderPath("Programs")
-    if ($desktop) { New-Shortcut (Join-Path $desktop "XAI Desktop.lnk") $launcher $InstallDir "XAI Desktop (xring-ai:0.8b)" }
+    if ($desktop) { New-Shortcut (Join-Path $desktop "XAI Desktop.lnk") $launcher $InstallDir "XAI Desktop (xring-ai1.0:0.8b)" }
     if ($startMenu) {
         New-Item -ItemType Directory -Path (Join-Path $startMenu "XAI Desktop") -Force | Out-Null
-        New-Shortcut (Join-Path $startMenu "XAI Desktop\XAI Desktop.lnk") $launcher $InstallDir "XAI Desktop (xring-ai:0.8b)"
+        New-Shortcut (Join-Path $startMenu "XAI Desktop\XAI Desktop.lnk") $launcher $InstallDir "XAI Desktop (xring-ai1.0:0.8b)"
     }
     Write-Step "Finished"
     Write-Host "  Start:  $launcher" -ForegroundColor Green

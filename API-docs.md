@@ -1,11 +1,11 @@
 # XAI API 文档
 
-- AI ID：`xring-ai:0.8b`
+- AI ID：`xring-ai1.0:0.8b`
 - 云端 Base URL：`https://xai.caldson.us.ci/v1/`
 - 本地 Base URL：`http://127.0.0.1:4350/v1/`（备用端口：4372、5050、8080）
 - API 文档：`https://xai.caldson.us.ci/api-docs/`
 - 协议：OpenAI Chat Completions、Anthropic Messages
-- 云端推理：优先使用真实的 `xring-ai:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + LoRA `xring-ai-zh`）。响应中的 `xai_backend`（`upstream` / `workers-ai`）和 `GET /health` 会标明实际后端。本地推理：本仓库微调的 `Qwen3.5-0.8B`。API 模型 ID 统一为 `xring-ai:0.8b`。
+- 云端推理：优先使用真实的 `xring-ai1.0:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + LoRA `xring-ai-zh`）。响应中的 `xai_backend`（`upstream` / `workers-ai`）和 `GET /health` 会标明实际后端。本地推理：本仓库微调的 `Qwen3.5-0.8B`。API 模型 ID 统一为 `xring-ai1.0:0.8b`。
 
 ## 认证
 
@@ -56,7 +56,7 @@ GET /v1/models
 ```
 
 ```json
-{"object":"list","data":[{"id":"xring-ai:0.8b","object":"model","owned_by":"xring"}]}
+{"object":"list","data":[{"id":"xring-ai1.0:0.8b","object":"model","owned_by":"xring"}]}
 ```
 
 ## OpenAI Chat Completions
@@ -69,7 +69,7 @@ Authorization: Bearer <VTX_TOKEN>
 
 ```json
 {
-  "model": "xring-ai:0.8b",
+  "model": "xring-ai1.0:0.8b",
   "messages": [
     {"role": "system", "content": "你是一个乐于助人的助手。"},
     {"role": "user", "content": "介绍一下 Vitual XRing。"}
@@ -92,7 +92,7 @@ content-type: application/json
 
 ```json
 {
-  "model": "xring-ai:0.8b",
+  "model": "xring-ai1.0:0.8b",
   "max_tokens": 512,
   "messages": [{"role": "user", "content": "你好"}],
   "tools": [{"name": "web-search", "description": "搜索互联网", "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}]
@@ -102,7 +102,7 @@ content-type: application/json
 Anthropic 协议支持 Tools。响应为：
 
 ```json
-{"id":"msg_...","type":"message","role":"assistant","model":"xring-ai:0.8b","content":[{"type":"text","text":"..."}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":34}}
+{"id":"msg_...","type":"message","role":"assistant","model":"xring-ai1.0:0.8b","content":[{"type":"text","text":"..."}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":34}}
 ```
 
 ## 内置 Tools
@@ -144,28 +144,21 @@ XAI Desktop 支持引用本地文件、添加工作区文件夹、多会话与�
 
 ## 计费（仅云端 API）
 
-计费时间按 Asia/Shanghai：
+当前模型 `xring-ai1.0:0.8b`：
 
-- 峰：周一~周五 9:00~12:59、16:00~17:59
-- 谷：周一~周五 0:00~8:59、13:00~15:59、18:00~23:59；周六周日全天
-- 峰价格为原价 2 倍，谷为原价
+- 限时免费：**2027-01-10 23:59:59（Asia/Shanghai）前免费**，不扣 VTX。
+- 限免结束后：输入 **0.05 VTX / 字符**，输出 **0.05 VTX / 字符**。
+- 不区分峰谷价格；按发送的消息字符数与模型回复字符数计费，向上取整到 0.01 VTX。
 
-单价：
+响应中的 `xai_billing` 会包含：
 
-- 输入：0.01 VTX / 100 字符
-- 输出：0.01 VTX / 100 字符
-- Token：0.01 VTX / 10000 tok
-- 算力：0.05 VTX / 10000 tok
-- 缓存命中：0.01 VTX / 10000 缓存命中 tok
+- `free`（是否处于限免期）、`free_until`（限免截止时间）
+- `charge_cents` / `charge`（本次实际扣费；限免期间为 0）
+- `title` / `description`（扣款记录标题与描述）
 
-总价 = 输入 + 输出 + Token + 算力 + 缓存命中。
+限免期间扣款记录标题为 `XRing AI 1.0 限时免费`，描述为 `限免期间不扣费`；限免结束后标题为 `XRing AI 1.0`，描述为 `输入N字符 输出 M字符`。
 
-扣款记录：
-
-- 标题：`XAI信息峰` 或 `XAI信息谷`
-- 描述：`输入{输入花费} VTX 输出 {输出花费} VTX`
-
-本地 XAI Desktop 使用本地 `xring-ai:0.8b` 或外部模型免费；云端 API 才扣 VTX。
+本地 XAI Desktop 使用本地 `xring-ai1.0:0.8b` 或外部模型免费；云端 API 才扣 VTX。
 
 ## 错误
 

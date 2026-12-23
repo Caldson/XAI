@@ -1,13 +1,13 @@
-# 云端真实模型：xring-ai:0.8b
+# 云端真实模型：xring-ai1.0:0.8b
 
-目标：让 `https://xai.caldson.us.ci/v1/` 真正运行本地训练并合并的 `xring-ai:0.8b`
+目标：让 `https://xai.caldson.us.ci/v1/` 真正运行本地训练并合并的 `xring-ai1.0:0.8b`
 （`Qwen/Qwen3.5-0.8B` + LoRA，Q8_0 GGUF），而不是 Workers AI 上的 Mistral-7B 代理模型。
 
 ## 当前状态（2026-12-23）
 
 - `https://xai.caldson.us.ci/health` 返回 `"backend":"upstream"`。
 - `/v1/chat/completions`、`/v1/messages`、SSE 流式、内置 web 工具均已用 VTX Token 实测；
-  OpenAI 与 Anthropic 两种协议返回的模型身份都是 `xring-ai:0.8b`。
+  OpenAI 与 Anthropic 两种协议返回的模型身份都是 `xring-ai1.0:0.8b`。
 - 真实推理发生在**本机**的 `llama.cpp` server（`127.0.0.1:8080`，同一份 Q8_0 GGUF），
   Cloudflare Worker 通过公网隧道转发请求并继续负责认证、VTX 计费、工具循环与 API 格式转换。
 - 当前 Worker 的 `UPSTREAM_BASE_URL` 是 **Worker secret**，指向一个临时隧道地址；

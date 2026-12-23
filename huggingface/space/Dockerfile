@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# xring-ai:0.8b on Hugging Face Docker Space (free CPU Basic).
+# xring-ai1.0:0.8b on Hugging Face Docker Space (free CPU Basic).
 # Base image: official llama.cpp CPU server image (Ubuntu 26.04, includes curl,
 # entrypoint /app/llama-server, LLAMA_ARG_HOST=0.0.0.0, LLAMA_ARG_PORT=8080).
 FROM ghcr.io/ggml-org/llama.cpp:server

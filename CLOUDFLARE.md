@@ -2,14 +2,14 @@
 
 ## 结论
 
-`https://xai.caldson.us.ci/v1/` 现在**优先使用真实的 xring-ai:0.8b**（Qwen3.5-0.8B + LoRA，Q8_0 GGUF）：
+`https://xai.caldson.us.ci/v1/` 现在**优先使用真实的 xring-ai1.0:0.8b**（Qwen3.5-0.8B + LoRA，Q8_0 GGUF）：
 
 - 推理位置：本机 `llama.cpp` server（`127.0.0.1:8080`），经公网隧道暴露给 Cloudflare Worker
 - Worker：`worker/index.js` 负责 OpenAI / Anthropic 协议、VTX 认证与计费、内置 web 工具循环
 - 上游地址与 API Key 保存在 Worker secrets：`UPSTREAM_BASE_URL`、`UPSTREAM_API_KEY`
 - 上游不可达（本机关机、隧道断开、超时）时自动回退到 Workers AI，响应里的 `xai_backend` 会显示
   `"upstream"` 或 `"workers-ai"`；`GET /health` 也会显示当前配置的后端
-- API 模型 ID 仍保持为 `xring-ai:0.8b`（客户端兼容）
+- API 模型 ID 仍保持为 `xring-ai1.0:0.8b`（客户端兼容）
 
 一键启动/停止本机桥接见 [cloud-model/README.md](cloud-model/README.md)。当前隧道是临时第三方地址
 （Worker secret 里，不进 Git）；加一条 DNS CNAME 后可切换到稳定的 Cloudflare Named Tunnel。
@@ -104,7 +104,7 @@ npx wrangler deploy
 curl https://xai.caldson.us.ci/v1/chat/completions `
   -H "Authorization: Bearer <VTX_TOKEN>" `
   -H "Content-Type: application/json" `
-  -d '{"model":"xring-ai:0.8b","messages":[{"role":"user","content":"你是谁？"}],"max_tokens":128}'
+  -d '{"model":"xring-ai1.0:0.8b","messages":[{"role":"user","content":"你是谁？"}],"max_tokens":128}'
 ```
 
 ## 备注

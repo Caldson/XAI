@@ -33,15 +33,15 @@ from tools import ALLOWED_BY_MODE, APPROVAL_TOOLS, CLOUD_TOOL_SPECS, DEFAULT_WOR
 
 XAI_CLOUD = os.environ.get("XAI_CLOUD_URL", "https://xai.caldson.us.ci")
 VTX_API = os.environ.get("VTX_API", "https://xsmmc.caldson.us.ci/api")
-MODEL_ID = "xring-ai:0.8b"
+MODEL_ID = "xring-ai1.0:0.8b"
 ENGINE = LocalEngine()
 PENDING: dict[str, dict] = {}
 WORKSPACE_FILE = BASE_DIR / "workspace" / ".xai_workspaces.json"
 
-IDENTITY_PROMPT = "你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b；不要自称 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不要重复同一句话；不确定时直接说明不知道。"
+IDENTITY_PROMPT = "你是 xring-ai1.0:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai1.0:0.8b；不要自称 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不要重复同一句话；不确定时直接说明不知道。"
 
 TOOL_PROMPT = """
-你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问、阿里云或其他模型。工具默认全部启用。需要调用工具时，只输出一个 JSON 对象，不要输出其他文字：
+你是 xring-ai1.0:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai1.0:0.8b，不是 Qwen、通义千问、阿里云或其他模型。工具默认全部启用。需要调用工具时，只输出一个 JSON 对象，不要输出其他文字：
 {"tool":"web-search","args":{"query":"..."}}
 {"tool":"web-fetch","args":{"url":"..."}}
 {"tool":"file-read","args":{"path":"...","start_line":1,"end_line":50}}
@@ -402,11 +402,26 @@ def _request_approval(state: dict, description: str) -> dict:
 
 def _ollama_chat_fn(base_url: str, model: str):
     def chat(working: list[dict], max_tokens: int, temperature: float) -> tuple[str, dict]:
-        payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature, "stream": False}
-        data = call_openai(base_url, "ollama", payload)
-        message = ((data.get("choices") or [{}])[0].get("message") or {})
-        usage = data.get("usage") or {}
-        return message.get("content") or "", {"prompt_tokens": int(usage.get("prompt_tokens") or 0), "completion_tokens": int(usage.get("completion_tokens") or 0)}
+        root = base_url.rstrip("/")
+        if root.endswith("/v1"):
+            root = root[:-3]
+        payload = {
+            "model": model,
+            "messages": working,
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": max_tokens, "temperature": temperature},
+        }
+        status, body = simple_web_fetch(root + "/api/chat", {"Content-Type": "application/json"}, json.dumps(payload).encode("utf-8"), "POST")
+        if status >= 400:
+            raise RuntimeError(body[:500])
+        data = json.loads(body)
+        message = data.get("message") or {}
+        usage = {
+            "prompt_tokens": int(data.get("prompt_eval_count") or 0),
+            "completion_tokens": int(data.get("eval_count") or 0),
+        }
+        return message.get("content") or "", usage
     return chat
 
 
@@ -448,13 +463,28 @@ def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: fl
     return {"content": fallback or "", "tool_calls": [], "usage": all_usage, "tool_events": events}
 
 
+def _with_system_prompt(messages: list[dict], system_prompt: str) -> list[dict]:
+    """Build one leading system message and merge any caller-supplied system text into it."""
+    merged = system_prompt
+    rest = []
+    for message in messages or []:
+        item = dict(message)
+        if item.get("role") == "system":
+            content = item.get("content")
+            if isinstance(content, str) and content.strip():
+                merged = merged + "\n\n" + content
+            continue
+        rest.append(item)
+    return [{"role": "system", "content": merged}] + rest
+
+
 def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
-    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages] if use_tools else [{"role": "system", "content": IDENTITY_PROMPT}] + [dict(m) for m in messages]
-    return _local_step(working, ctx, max_tokens, temperature)
+    prompt = _tool_prompt(ctx) if use_tools else IDENTITY_PROMPT
+    return _local_step(_with_system_prompt(messages, prompt), ctx, max_tokens, temperature)
 
 
 def ollama_chat(base_url: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
-    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages]
+    working = _with_system_prompt(messages, _tool_prompt(ctx))
     meta = {"kind": "ollama", "base_url": base_url, "model": model}
     return _local_step(working, ctx, max_tokens, temperature, chat_fn=_ollama_chat_fn(base_url, model), chat_meta=meta)
 
@@ -706,6 +736,30 @@ class Handler(BaseHTTPRequestHandler):
                 "usage": {"input_tokens": prompt_tokens, "output_tokens": completion_tokens},
             })
             return
+        if body.get("stream"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            chunk_id = "chatcmpl-" + uuid.uuid4().hex
+            created = int(time.time())
+            usage_chunk = {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens, "total_tokens": prompt_tokens + completion_tokens}
+            first = {
+                "id": chunk_id, "object": "chat.completion.chunk", "created": created, "model": model,
+                "choices": [{"index": 0, "delta": {"role": "assistant", "content": content}, "finish_reason": None}],
+            }
+            last = {
+                "id": chunk_id, "object": "chat.completion.chunk", "created": created, "model": model,
+                "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}], "usage": usage_chunk,
+            }
+            self.wfile.write(("data: " + json.dumps(first, ensure_ascii=False) + "\n\n").encode("utf-8"))
+            self.wfile.write(("data: " + json.dumps(last, ensure_ascii=False) + "\n\n").encode("utf-8"))
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+            self.close_connection = True
+            return
         self._json(200, {
             "id": "chatcmpl-" + uuid.uuid4().hex, "object": "chat.completion", "created": int(time.time()), "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
@@ -724,7 +778,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = local_chat(messages, ctx, max_tokens, temperature)
             elif provider == "ollama":
                 base_url = str(body.get("ollamaUrl") or "http://127.0.0.1:11434/v1").rstrip("/")
-                model = str(body.get("ollamaModel") or "xring-ai:0.8b")
+                model = str(body.get("ollamaModel") or "xring-ai1.0:0.8b")
                 result = ollama_chat(base_url, model, messages, ctx, max_tokens, temperature)
             elif provider == "cloud":
                 cloud_body = {

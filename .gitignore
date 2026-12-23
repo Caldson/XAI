@@ -34,3 +34,5 @@ huggingface/__pycache__/
 
 .tools/
 .tools_chat_template.jinja
+
+pip-*/

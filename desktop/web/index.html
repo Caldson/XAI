@@ -121,9 +121,9 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
         </select>
       </label>
       <select class="model-select" id="providerSelect">
-        <option value="cloud">云端 xring-ai:0.8b</option>
-        <option value="local">本地 xring-ai:0.8b</option>
-        <option value="ollama">Ollama xring-ai:0.8b</option>
+        <option value="cloud">云端 xring-ai1.0:0.8b</option>
+        <option value="local">本地 xring-ai1.0:0.8b</option>
+        <option value="ollama">Ollama xring-ai1.0:0.8b</option>
         <option value="external">外部模型…</option>
       </select>
       <button class="icon-btn" id="settingsBtn">设置</button>
@@ -504,7 +504,7 @@ function renderTools(evs, convId, msgIndex, hasAnswer) {
 function renderMessages() {
   const conv = current(); const area = $("messages");
   if (!conv || !conv.messages.length) {
-    area.innerHTML = '<div class="empty"><div class="mark">X</div><h1>有什么可以帮你？</h1><p>XAI Desktop · xring-ai:0.8b。工具始终启用；支持引用文件、工作区、多会话和五种权限档位。</p><div class="suggest"><button data-q="用一句话介绍你自己"><b>认识 XAI</b><span>你好，介绍一下你自己</span></button><button data-q="帮我搜索一下今天 AI 领域的重要新闻"><b>联网搜索</b><span>工具始终启用，自动搜索网页</span></button><button data-q="列出当前工作区的文件，并总结这个项目"><b>查看工作区</b><span>先添加工作区，再让 XAI 阅读</span></button><button data-q="我想用 Python 写一个小工具，请给我一个简单的方案"><b>写代码</b><span>安全读写模式下改文件、运行命令</span></button></div></div>';
+    area.innerHTML = '<div class="empty"><div class="mark">X</div><h1>有什么可以帮你？</h1><p>XAI Desktop · xring-ai1.0:0.8b。工具始终启用；支持引用文件、工作区、多会话和五种权限档位。</p><div class="suggest"><button data-q="用一句话介绍你自己"><b>认识 XAI</b><span>你好，介绍一下你自己</span></button><button data-q="帮我搜索一下今天 AI 领域的重要新闻"><b>联网搜索</b><span>工具始终启用，自动搜索网页</span></button><button data-q="列出当前工作区的文件，并总结这个项目"><b>查看工作区</b><span>先添加工作区，再让 XAI 阅读</span></button><button data-q="我想用 Python 写一个小工具，请给我一个简单的方案"><b>写代码</b><span>安全读写模式下改文件、运行命令</span></button></div></div>';
     area.querySelectorAll("[data-q]").forEach((btn) => btn.onclick = () => { $("input").value = btn.dataset.q; $("input").focus(); });
     return;
   }
@@ -519,7 +519,7 @@ function renderMessages() {
       const a = msg.approval;
       body += '<div class="approval"><b>需要你的确认</b><div>' + esc(a.description || "运行命令") + '</div>' + (a.command ? '<code>' + esc(a.command) + '</code>' : "") + '<div class="btns"><button class="allow" data-approve="' + esc(a.approval_id) + '">允许执行</button><button data-deny="' + esc(a.approval_id) + '">拒绝</button></div></div>';
     }
-    const billing = msg.billing ? '<div class="billing' + (msg.billing.error ? " err" : "") + '">' + (msg.billing.error ? "计费失败：" + esc(msg.billing.error) : "已计费 " + esc(msg.billing.charge || "") + " VTX · " + esc(msg.billing.title || "") + " · " + esc(msg.billing.description || "")) + '</div>' : "";
+    const billing = msg.billing ? '<div class="billing' + (msg.billing.error ? " err" : "") + '">' + (msg.billing.error ? "计费失败：" + esc(msg.billing.error) : (msg.billing.free ? "限时免费" : "已计费 " + esc(msg.billing.charge || "") + " VTX") + " · " + esc(msg.billing.title || "") + " · " + esc(msg.billing.description || "")) + '</div>' : "";
     div.innerHTML = '<div class="who">' + (msg.role === "user" ? "你" : "X") + '</div><div class="body">' + body + (files ? '<div class="files">' + files + '</div>' : "") + (msg.meta ? '<div class="meta">' + esc(msg.meta) + '</div>' : "") + billing + '</div>';
     thread.appendChild(div);
   });
@@ -568,7 +568,7 @@ async function sendMessage() {
   if (conv.title === "新对话") conv.title = (text || pendingFiles[0]?.path || "新对话").slice(0, 40);
   pendingFiles = []; $("input").value = ""; autoGrow(); busy = true; saveConvs(); renderAll();
   try {
-    const response = await fetch("/api/ui/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, messages: buildApiMessages(conv), mode, workspaces, token, baseUrl: external.baseUrl, apiKey: external.apiKey, model: external.model, ollamaUrl: "http://127.0.0.1:11434/v1", ollamaModel: "xring-ai:0.8b", max_tokens: 512, temperature: 0.7 }) });
+    const response = await fetch("/api/ui/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, messages: buildApiMessages(conv), mode, workspaces, token, baseUrl: external.baseUrl, apiKey: external.apiKey, model: external.model, ollamaUrl: "http://127.0.0.1:11434/v1", ollamaModel: "xring-ai1.0:0.8b", max_tokens: 512, temperature: 0.7 }) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error?.message || "请求失败");
     const result = data.result || {};

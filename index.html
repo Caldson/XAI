@@ -61,7 +61,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 </header>
 <main class="wrap">
   <div class="hero">
-    <div><h1>XAI 控制台</h1><p>模型 <b>xring-ai:0.8b</b> · 云端 Base URL <code>https://xai.caldson.us.ci/v1/</code></p></div>
+    <div><h1>XAI 控制台</h1><p>模型 <b>xring-ai1.0:0.8b</b> · 云端 Base URL <code>https://xai.caldson.us.ci/v1/</code></p></div>
     <div class="actions">
       <a class="btn" href="/api-docs/" target="_blank">查看 API 文档</a>
       <a class="btn primary" href="https://github.com/Caldson/XAI" target="_blank" rel="noopener">XAI Desktop / GitHub</a>
@@ -80,7 +80,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
     <div class="install-side">
       <button class="small" id="copyInstall">复制安装命令</button>
       <a href="/install.ps1" target="_blank">查看 install.ps1</a>
-      <span>会安装 Ollama、拉取 xring-ai:0.8b 并创建 XAI Desktop 快捷方式。</span>
+      <span>会安装 Ollama、拉取 xring-ai1.0:0.8b 并创建 XAI Desktop 快捷方式。</span>
     </div>
   </div>
 
@@ -132,7 +132,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
             <tr><td>云端 Base URL</td><td><code>https://xai.caldson.us.ci/v1/</code></td></tr>
             <tr><td>OpenAI 接口</td><td><code>POST /v1/chat/completions</code></td></tr>
             <tr><td>Anthropic 接口</td><td><code>POST /v1/messages</code></td></tr>
-            <tr><td>计费时段</td><td>峰：工作日 09:00–12:59、16:00–17:59（×2）；其余为谷（×1）</td></tr>
+            <tr><td>计费</td><td>2027-01-10 前限时免费；之后输入 0.05 VTX/字符、输出 0.05 VTX/字符</td></tr>
             <tr><td>本地 / 外部模型</td><td>免费</td></tr>
           </tbody></table></div>
         </div>
@@ -212,7 +212,7 @@ function renderUsage() {
   $("bDaily").value = budget.daily || 0; $("bWeekly").value = budget.weekly || 0; $("bMonthly").value = budget.monthly || 0;
   const body = $("records"); body.innerHTML = "";
   for (const r of records) {
-    body.insertAdjacentHTML("beforeend", "<tr><td>" + esc(r.time || "") + "</td><td>" + esc(r.model || "xring-ai:0.8b") + "</td><td>" + Number(r.prompt_tokens || 0).toLocaleString() + "</td><td>" + Number(r.completion_tokens || 0).toLocaleString() + "</td><td>" + fmt(r.cost ?? (r.cost_cents || 0) / 100) + " VTX</td><td>" + (r.peak ? "峰 ×2" : "谷 ×1") + "</td></tr>");
+    body.insertAdjacentHTML("beforeend", "<tr><td>" + esc(r.time || "") + "</td><td>" + esc(r.model || "xring-ai1.0:0.8b") + "</td><td>" + Number(r.prompt_tokens || 0).toLocaleString() + "</td><td>" + Number(r.completion_tokens || 0).toLocaleString() + "</td><td>" + fmt(r.cost ?? (r.cost_cents || 0) / 100) + " VTX</td><td>" + (r.peak ? "峰 ×2" : "谷 ×1") + "</td></tr>");
   }
   $("recordEmpty").style.display = records.length ? "none" : "block";
   renderBars();

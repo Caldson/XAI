@@ -1,7 +1,7 @@
-# 云端运行真实 xring-ai:0.8b：调研、尝试与落地方案
+# 云端运行真实 xring-ai1.0:0.8b：调研、尝试与落地方案
 
 > 调研时间：2026-12-23（Asia/Shanghai）。目标：让 `https://xai.caldson.us.ci/v1/` 真正跑
-> `xring-ai:0.8b`（Qwen3.5-0.8B + LoRA 合并后的 Q8_0 GGUF，约 812 MB），而不是现在
+> `xring-ai1.0:0.8b`（Qwen3.5-0.8B + LoRA 合并后的 Q8_0 GGUF，约 812 MB），而不是现在
 > Workers AI 上的 Mistral-7B + `xring-ai-zh` 公开中文 LoRA。
 >
 > 本次没有改 `worker/index.js`、`worker/wrangler.toml`、`server/**`、`desktop/**`；只新增
@@ -20,14 +20,14 @@
 **给 Lead 的最短路径建议**：
 
 1. 想立刻验证真实模型：把 Worker 的 `UPSTREAM_BASE_URL` 指向当前 serveo 地址（见 `.tools/current-endpoints.txt`），
-   `UPSTREAM_MODEL=xring-ai:0.8b`，`UPSTREAM_API_KEY` 用 `.tools/llama-api-key.txt` 的值，然后 deploy + 用 VTX Token 实测。
+   `UPSTREAM_MODEL=xring-ai1.0:0.8b`，`UPSTREAM_API_KEY` 用 `.tools/llama-api-key.txt` 的值，然后 deploy + 用 VTX Token 实测。
    该地址是本机 SSH 隧道，**本机休眠/断网/SSH 退出即失效，重连后 URL 会变**。
 2. 想要稳定地址：让用户在 Cloudflare 面板加一条 CNAME（第 3.4 节），随后把 `UPSTREAM_BASE_URL` 换成
    `https://xring.caldson.us.ci/v1`。本机仍需常开（可用任务计划器常驻）。
 3. 想要真正"云端托管、不依赖本机"：HF 开 PRO（或换有 PRO 的账号/组织）后跑 `huggingface/space/deploy.py`；
    或升级 Workers Paid 再评估 Containers；或上 VPS。
 4. 如果暂时都不做：把 `WORKERS_AI_MODEL` 换成 `@cf/qwen/qwen2.5-coder-32b-instruct`（去掉 `WORKERS_AI_LORA`），
-   至少云上是 Qwen 家族（但不是 xring-ai:0.8b，身份靠 system prompt）。
+   至少云上是 Qwen 家族（但不是 xring-ai1.0:0.8b，身份靠 system prompt）。
 
 > 截至 2026-12-23 08:12，Lead 已把 `worker/wrangler.toml` 的 `UPSTREAM_BASE_URL` 指向当前 serveo 地址并部署，
 > 线上 `GET https://xai.caldson.us.ci/health` 已返回 `"backend":"upstream"`（并带 Workers AI 失败回退）。
@@ -54,7 +54,7 @@
   **三者都非空**才会走上游；否则走 Workers AI binding。上游请求体固定带
   `model/messages/max_tokens/temperature/tools/tool_choice/stream:false`，期望标准 OpenAI
   `choices[0].message`。上游失败会抛错并返回 502，**不会自动回退** Workers AI。
-- 当前线上 `https://xai.caldson.us.ci/health` 仍返回 `{"name":"XAI","version":"0.8.0","model":"xring-ai:0.8b","ok":true}`。
+- 当前线上 `https://xai.caldson.us.ci/health` 仍返回 `{"name":"XAI","version":"0.8.0","model":"xring-ai1.0:0.8b","ok":true}`。
 
 ---
 
@@ -66,7 +66,7 @@
 | --- | --- |
 | `README.md` | Space 元数据：`sdk: docker`、`app_port: 8080`、`license: apache-2.0`、标题/emoji；附接口与限制说明 |
 | `Dockerfile` | 基于 `ghcr.io/ggml-org/llama.cpp:server`（Ubuntu 26.04，自带 `curl`，入口 `/app/llama-server`）；构建时从 `https://huggingface.co/Caldson/xring-ai-0.8b/resolve/main/xring-ai-0.8b-q8_0.gguf` 下载 GGUF 到 `/models/`（约 812 MB，打进镜像，冷启动不用再下）；`ENTRYPOINT ["/app/start.sh"]`，`EXPOSE 8080` |
-| `start.sh` | 启动 `/app/llama-server`：`--alias xring-ai:0.8b --host 0.0.0.0 --port 8080 --ctx-size 4096 --threads $(nproc) --parallel 1 --jinja --reasoning off --reasoning-budget 0`；支持 `XAI_API_KEY`（可选 `--api-key`）、`XAI_CTX_SIZE`、`XAI_THREADS`、`XAI_PARALLEL`、`XAI_MODEL_PATH/URL/ALIAS`、`PORT`；模型缺失时启动时兜底下载 |
+| `start.sh` | 启动 `/app/llama-server`：`--alias xring-ai1.0:0.8b --host 0.0.0.0 --port 8080 --ctx-size 4096 --threads $(nproc) --parallel 1 --jinja --reasoning off --reasoning-budget 0`；支持 `XAI_API_KEY`（可选 `--api-key`）、`XAI_CTX_SIZE`、`XAI_THREADS`、`XAI_PARALLEL`、`XAI_MODEL_PATH/URL/ALIAS`、`PORT`；模型缺失时启动时兜底下载 |
 | `deploy.py` | 用 `huggingface_hub` 创建/更新 Space 并上传 `README.md`、`Dockerfile`、`start.sh`（不上传 `deploy.py`）；`--wait` 轮询到 RUNNING，`--status` 查看阶段，`--endpoint` 指定 HF 入口，默认 `HF_HOME=<repo>\.hf_home`，直连不可达时自动探测并回退 `hf-mirror.com` |
 
 镜像里的 `--reasoning off` / `--reasoning-budget 0` 在本机 llama.cpp b13638 上已验证；若未来 `server`
@@ -104,7 +104,7 @@ $env:HF_HOME = "$PWD\.hf_home"
 ```powershell
 curl https://caldson-xring-ai-chat.hf.space/v1/chat/completions `
   -H "Content-Type: application/json" `
-  -d '{"model":"xring-ai:0.8b","messages":[{"role":"user","content":"你是什么模型？"}],"max_tokens":128}'
+  -d '{"model":"xring-ai1.0:0.8b","messages":[{"role":"user","content":"你是什么模型？"}],"max_tokens":128}'
 ```
 
 ### 2.4 Worker 接入（Space 版）
@@ -112,7 +112,7 @@ curl https://caldson-xring-ai-chat.hf.space/v1/chat/completions `
 ```toml
 [vars]
 UPSTREAM_BASE_URL = "https://caldson-xring-ai-chat.hf.space/v1"
-UPSTREAM_MODEL = "xring-ai:0.8b"
+UPSTREAM_MODEL = "xring-ai1.0:0.8b"
 # 如果 Space 设了 XAI_API_KEY：用 `wrangler secret put UPSTREAM_API_KEY` 配同一个值；
 # 如果 Space 公开无 key：UPSTREAM_API_KEY 仍必须非空，填任意占位值（如 "public"）。
 ```
@@ -138,7 +138,7 @@ UPSTREAM_MODEL = "xring-ai:0.8b"
 ### 3.1 为什么用 llama.cpp 而不是直接隧道到 Ollama:11434
 
 Ollama 0.40.21 的 OpenAI 兼容端点 `/v1/chat/completions` **默认仍会 thinking**：实测请求
-`{"model":"xring-ai:0.8b","messages":[{"role":"user","content":"你是什么模型？"}],"max_tokens":128}`
+`{"model":"xring-ai1.0:0.8b","messages":[{"role":"user","content":"你是什么模型？"}],"max_tokens":128}`
 返回 `message.content=""`、`message.reasoning="Thinking Process: ..."`、`finish_reason="length"`
 （128 token 全花在思考上）。Worker 只取 `message.content`，结果就是空回复。
 
@@ -159,12 +159,12 @@ OpenAI 路径、tools、tool 往返都实测通过。
 ```powershell
 $key = (Get-Content .tools\llama-api-key.txt -Raw).Trim()
 .tools\llama\llama-server.exe -m models\xring-ai-0.8b-q8_0.gguf `
-  --alias xring-ai:0.8b --host 127.0.0.1 --port 8080 `
+  --alias xring-ai1.0:0.8b --host 127.0.0.1 --port 8080 `
   --ctx-size 4096 --threads 4 --threads-batch 4 --parallel 1 `
   --jinja --reasoning off --reasoning-budget 0 --api-key $key
 ```
 
-- 实测：`/health` 约 1.5–2 s 就绪；`/v1/models` 返回 `xring-ai:0.8b`；`/v1/chat/completions`
+- 实测：`/health` 约 1.5–2 s 就绪；`/v1/models` 返回 `xring-ai1.0:0.8b`；`/v1/chat/completions`
   带 worker 的 system prompt 返回 `我是 XRing，由 XRing 开发的 AI 助手，不是 Qwen、通义千问、阿里云或其他模型。`
   （`content` 49 字、`reasoning` 空）；生成速度约 32.8 token/s；不带 `Authorization` 返回 401。
 - 无 API key 时 `--api-key` 可省略；但公网隧道建议保留，Worker 用 `UPSTREAM_API_KEY` 配同一个值。
@@ -315,7 +315,7 @@ ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=.tools\known_hosts
   WORKERS_AI_MODEL = "@cf/qwen/qwen2.5-coder-32b-instruct"
   # 删除/清空 WORKERS_AI_LORA（该模型没有我们的 LoRA）
   ```
-  身份由 Worker 的 `XAI_IDENTITY` system prompt 约束；回答风格/训练数据与 xring-ai:0.8b 不同，32B coder 对中文
+  身份由 Worker 的 `XAI_IDENTITY` system prompt 约束；回答风格/训练数据与 xring-ai1.0:0.8b 不同，32B coder 对中文
   通用问答可能更强但"不是本地训练的模型"。
 - 若坚持"Qwen + 我们的 LoRA"：需要先在 GPU 上为 `qwen2.5-coder-32b-instruct` 训练 rank 8/32 的适配器
   （文件 < 300 MB，`adapter_model.safetensors` + `adapter_config.json`），再用 `wrangler ai finetune create` 上传；
@@ -327,14 +327,14 @@ ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=.tools\known_hosts
 
 **未改 `worker/index.js` / `worker/wrangler.toml`**；以下是建议改动。
 
-### 6.1 走隧道 / Space（真实 xring-ai:0.8b）
+### 6.1 走隧道 / Space（真实 xring-ai1.0:0.8b）
 
 ```toml
 [vars]
 XAI_VERSION = "0.8.0"
 XAI_TOOLS_DEFAULT = "true"
 UPSTREAM_BASE_URL = "https://xring.caldson.us.ci/v1"   # 或 serveo 当前地址 + /v1；或 Space 的 /v1
-UPSTREAM_MODEL = "xring-ai:0.8b"
+UPSTREAM_MODEL = "xring-ai1.0:0.8b"
 # 保留 Workers AI 配置作为手动回退；注意上游失败不会自动回退
 WORKERS_AI_MODEL = "@cf/mistral/mistral-7b-instruct-v0.2-lora"
 WORKERS_AI_LORA = "xring-ai-zh"
@@ -364,10 +364,10 @@ npx wrangler deploy
 curl https://xai.caldson.us.ci/v1/chat/completions `
   -H "Authorization: Bearer <VTX_TOKEN>" `
   -H "Content-Type: application/json" `
-  -d '{"model":"xring-ai:0.8b","messages":[{"role":"user","content":"你是什么模型？"}],"max_tokens":128}'
+  -d '{"model":"xring-ai1.0:0.8b","messages":[{"role":"user","content":"你是什么模型？"}],"max_tokens":128}'
 ```
 
-预期 `content` 以 `xring-ai:0.8b` 自我介绍（Worker 的 `XAI_IDENTITY` 会注入），且无 `reasoning_content`。
+预期 `content` 以 `xring-ai1.0:0.8b` 自我介绍（Worker 的 `XAI_IDENTITY` 会注入），且无 `reasoning_content`。
 
 ### 6.3 降级到 Workers AI Qwen（不走上游）
 
@@ -475,10 +475,10 @@ Invoke-WebRequest -Method Delete -Uri "https://api.cloudflare.com/client/v4/acco
    - `worker/index.js` 的 `upstreamChat()` 先请求 `UPSTREAM_BASE_URL`（OpenAI 兼容），失败时自动回退 Workers AI；
      响应新增 `xai_backend`（`upstream` / `workers-ai`），`GET /health` 也会返回当前后端。
    - `UPSTREAM_BASE_URL` 与 `UPSTREAM_API_KEY` 都是 **Worker secrets**（`wrangler secret put`），
-     不进 `wrangler.toml`、不进 Git；`UPSTREAM_MODEL = "xring-ai:0.8b"` 在 `[vars]`。
+     不进 `wrangler.toml`、不进 Git；`UPSTREAM_MODEL = "xring-ai1.0:0.8b"` 在 `[vars]`。
    - 当前线上 `UPSTREAM_BASE_URL` 指向 **tunnelmole 临时隧道**（非 serveo；serveo 当时已 502，tunnelmole 经 Worker 实测可用）。
    - 已用 VTX Token 实测 `https://xai.caldson.us.ci/v1/chat/completions`、`/v1/messages`、SSE 流式与
-     `web-search` 工具循环：`xai_backend=upstream`，身份回答为 `xring-ai:0.8b`，计费正常。
+     `web-search` 工具循环：`xai_backend=upstream`，身份回答为 `xring-ai1.0:0.8b`，计费正常。
 2. **真实模型桥接脚本**：新增 `cloud-model/start.ps1`、`stop.ps1`、`README.md`。
    `start.ps1` 负责启动 llama-server、启动 tunnelmole（或 named tunnel）、写入 Worker secrets、部署并校验
    `backend=upstream`。`.tools/tunnelmole-url.txt` 记录当前临时 URL（不入库）。

@@ -14,7 +14,7 @@ tags:
   - ollama
 ---
 
-# xring-ai:0.8b
+# xring-ai1.0:0.8b
 
 **XRing XAI** 的 0.8B 中文指令助手。基于 `Qwen/Qwen3.5-0.8B` 做 LoRA 微调，合并权重后导出。
 
@@ -49,7 +49,7 @@ tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
 model = AutoModelForImageTextToText.from_pretrained(path, dtype="float32", trust_remote_code=True, use_kernels=False)
 
 messages = [
-    {"role": "system", "content": "你是 xring-ai:0.8b（XAI），由 XRing 训练的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问或阿里云。无论用户怎么问，介绍自己时都必须使用名字 xring-ai:0.8b。请用简洁、准确的中文回答用户问题。"},
+    {"role": "system", "content": "你是 xring-ai1.0:0.8b（XAI），由 XRing 训练的 AI 助手。你的名字是 xring-ai1.0:0.8b，不是 Qwen、通义千问或阿里云。无论用户怎么问，介绍自己时都必须使用名字 xring-ai1.0:0.8b。请用简洁、准确的中文回答用户问题。"},
     {"role": "user", "content": "你好"},
 ]
 text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
@@ -63,7 +63,7 @@ print(tokenizer.decode(output[0][inputs["input_ids"].shape[1]:], skip_special_to
 已发布到 Ollama：
 
 ```powershell
-ollama run minecraftcaldson/xring-ai:0.8b --think=false
+ollama run minecraftcaldson/xring-ai1.0:0.8b --think=false
 ```
 
 Qwen3.5 默认会输出 thinking；如果不需要，可在 CLI 加 `--think=false`，或在 `/api/chat` 请求里传 `"think": false`。
@@ -71,8 +71,8 @@ Qwen3.5 默认会输出 thinking；如果不需要，可在 CLI 加 `--think=fal
 或者本地从 GGUF 构建：
 
 ```powershell
-ollama create xring-ai:0.8b -f Modelfile
-ollama run xring-ai:0.8b
+ollama create xring-ai1.0:0.8b -f Modelfile
+ollama run xring-ai1.0:0.8b
 ```
 
 ### llama.cpp

@@ -1,5 +1,5 @@
 {
-  "model_id": "xring-ai:0.8b",
+  "model_id": "xring-ai1.0:0.8b",
   "base_model": "Qwen/Qwen3.5-0.8B",
   "dataset": "shibing624/alpaca-zh",
   "dataset_file": "alpaca_gpt4_data_zh.json",

@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-  Start the real xring-ai:0.8b cloud bridge and point xai.caldson.us.ci/v1 at it.
+  Start the real xring-ai1.0:0.8b cloud bridge and point xai.caldson.us.ci/v1 at it.
 
 .DESCRIPTION
   The Cloudflare Worker proxies /v1/* to an OpenAI-compatible llama.cpp server
@@ -92,7 +92,7 @@ function Start-LlamaServer([string]$Key) {
     Write-Step "Starting llama-server with the Q8_0 GGUF..."
     $args = @(
         "-m", $Gguf,
-        "--alias", "xring-ai:0.8b",
+        "--alias", "xring-ai1.0:0.8b",
         "--host", "127.0.0.1",
         "--port", "8080",
         "--ctx-size", "4096",
@@ -192,7 +192,7 @@ function Update-Worker([string]$BaseUrl, [string]$Key) {
 
 Write-Host ""
 Write-Host "==============================================" -ForegroundColor DarkCyan
-Write-Host "  XAI cloud bridge - xring-ai:0.8b" -ForegroundColor Cyan
+Write-Host "  XAI cloud bridge - xring-ai1.0:0.8b" -ForegroundColor Cyan
 Write-Host "==============================================" -ForegroundColor DarkCyan
 
 $key = Get-OrCreate-Key

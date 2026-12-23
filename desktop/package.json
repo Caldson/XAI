@@ -1,7 +1,7 @@
 ﻿{
   "name": "xai-desktop",
   "version": "0.8.0",
-  "description": "XAI Desktop - xring-ai:0.8b",
+  "description": "XAI Desktop - xring-ai1.0:0.8b",
   "main": "main.js",
   "private": true,
   "scripts": { "start": "electron ." },

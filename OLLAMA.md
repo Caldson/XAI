@@ -2,9 +2,9 @@
 
 已发布到 Ollama 官方 registry：
 
-- 模型页：<https://ollama.com/minecraftcaldson/xring-ai>
-- 拉取：`ollama pull minecraftcaldson/xring-ai:0.8b`
-- 运行：`ollama run minecraftcaldson/xring-ai:0.8b`
+- 模型页：<https://ollama.com/minecraftcaldson/xring-ai1.0>
+- 拉取：`ollama pull minecraftcaldson/xring-ai1.0:0.8b`
+- 运行：`ollama run minecraftcaldson/xring-ai1.0:0.8b`
 
 ## 本机导出/发布流程
 
@@ -23,15 +23,15 @@ $env:PYTHONPATH = ".\llama.cpp\gguf-py"
 
 ```powershell
 cd models
-ollama create xring-ai:0.8b -f .\Modelfile.xring-ai
+ollama create xring-ai1.0:0.8b -f .\Modelfile.xring-ai
 ```
 
 3. 推送到自己的 Ollama 命名空间：
 
 ```powershell
 ollama signin
-ollama cp xring-ai:0.8b minecraftcaldson/xring-ai:0.8b
-ollama push minecraftcaldson/xring-ai:0.8b
+ollama cp xring-ai1.0:0.8b minecraftcaldson/xring-ai1.0:0.8b
+ollama push minecraftcaldson/xring-ai1.0:0.8b
 ```
 
 ## 注意：thinking 输出
@@ -39,14 +39,14 @@ ollama push minecraftcaldson/xring-ai:0.8b
 Qwen3.5 GGUF 默认会先输出 `<think>` 推理。建议：
 
 ```powershell
-ollama run minecraftcaldson/xring-ai:0.8b --think=false "你好"
+ollama run minecraftcaldson/xring-ai1.0:0.8b --think=false "你好"
 ```
 
 API 调用：
 
 ```json
 {
-  "model": "minecraftcaldson/xring-ai:0.8b",
+  "model": "minecraftcaldson/xring-ai1.0:0.8b",
   "messages": [{"role": "user", "content": "你好"}],
   "stream": false,
   "think": false
@@ -65,10 +65,10 @@ Ollama 桌面端自带「联网搜索」需要 Ollama Cloud 订阅，免费账�
 Error: search API error (status 402)
 ```
 
-这不是 `xring-ai:0.8b` 的报错。可以在 Ollama 桌面端关闭联网搜索，或改用 XAI Desktop 自带的 `web-search` 工具（本地服务直接抓取 Bing/百度，不依赖 Ollama Cloud）。
+这不是 `xring-ai1.0:0.8b` 的报错。可以在 Ollama 桌面端关闭联网搜索，或改用 XAI Desktop 自带的 `web-search` 工具（本地服务直接抓取 Bing/百度，不依赖 Ollama Cloud）。
 
 ## 文件
 
 - `models/xring-ai-0.8b-q8_0.gguf`：Q8_0 GGUF（约 801 MB）
 - `models/Modelfile.xring-ai`：Ollama Modelfile
-- 本地模型：`xring-ai:0.8b`（Ollama 列表可见）
+- 本地模型：`xring-ai1.0:0.8b`（Ollama 列表可见）

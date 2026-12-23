@@ -15,14 +15,14 @@ XAI_VERSION = "0.8.0"
 WORKERS_AI_MODEL = "@cf/mistral/mistral-7b-instruct-v0.2-lora"
 XAI_TOOLS_DEFAULT = "true"
 WORKERS_AI_LORA = "xring-ai-zh"
-# Real xring-ai:0.8b is served by llama.cpp through a tunnel to the training PC.
+# Real xring-ai1.0:0.8b is served by llama.cpp through a tunnel to the training PC.
 # The base URL is kept as a Worker secret (UPSTREAM_BASE_URL) so a temporary
 # tunnel address never lands in git:
 #   wrangler secret put UPSTREAM_BASE_URL
 #   # stable value after adding the DNS CNAME:
 #   # https://xring.caldson.us.ci/v1
 # When the upstream is unreachable the Worker falls back to Workers AI above.
-UPSTREAM_MODEL = "xring-ai:0.8b"
+UPSTREAM_MODEL = "xring-ai1.0:0.8b"
 
 [[services]]
 binding = "VTX"

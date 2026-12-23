@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Launch llama.cpp server for xring-ai:0.8b on a Hugging Face Docker Space.
+# Launch llama.cpp server for xring-ai1.0:0.8b on a Hugging Face Docker Space.
 set -euo pipefail
 
 MODEL="${XAI_MODEL_PATH:-/models/xring-ai-0.8b-q8_0.gguf}"
 MODEL_URL="${XAI_MODEL_URL:-https://huggingface.co/Caldson/xring-ai-0.8b/resolve/main/xring-ai-0.8b-q8_0.gguf}"
-ALIAS="${XAI_MODEL_ALIAS:-xring-ai:0.8b}"
+ALIAS="${XAI_MODEL_ALIAS:-xring-ai1.0:0.8b}"
 PORT="${PORT:-8080}"
 CTX="${XAI_CTX_SIZE:-4096}"
 PARALLEL="${XAI_PARALLEL:-1}"

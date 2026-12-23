@@ -1,11 +1,11 @@
 # XAI
 
-**xring-ai:0.8b** — XRing 的 AI 助手，包含真实下载并微调的 0.8B 模型、本地 API / Desktop、云端 API 与计费。
+**xring-ai1.0:0.8b** — XRing 的 AI 助手，包含真实下载并微调的 0.8B 模型、本地 API / Desktop、云端 API 与计费。
 
 - Cloud Base URL：<https://xai.caldson.us.ci/v1/>
 - API 文档：<https://xai.caldson.us.ci/api-docs/>
 - XAI Desktop：<http://127.0.0.1:4350>（备用端口 4372 / 5050 / 8080）
-- Ollama：<https://ollama.com/minecraftcaldson/xring-ai>
+- Ollama：<https://ollama.com/minecraftcaldson/xring-ai1.0>
 - Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>
 - 使用说明：[OLLAMA.md](OLLAMA.md)、[HUGGINGFACE.md](HUGGINGFACE.md)、[CLOUDFLARE.md](CLOUDFLARE.md)
 
@@ -19,7 +19,7 @@
 - 微调：`model/train.py` 在 CPU 上对语言模型 Linear 层做 LoRA（rank 8、alpha 16）微调，使用 AdamW + 余弦学习率调度 + gradient checkpointing，随后合并 LoRA 导出 `models/xring-ai-0.8b`。
 - 训练过程写入 `training_log.jsonl`，导出元数据写入 `models/xring-ai-0.8b/xai_training_metadata.json`。
 - 云端 API 的模型服务与本地模型分开：本地/外接模型免费，云端调用 `xai.caldson.us.ci/v1/` 使用 VTX 计费。
-- 云端推理现在由 **Cloudflare Workers AI 自己运行**：基座 `@cf/mistral/mistral-7b-instruct-v0.2-lora` + 已上传到 Cloudflare 账户的中文 LoRA fine-tune `xring-ai-zh`（API 模型 ID 仍为 `xring-ai:0.8b` 以保持兼容）。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此**本地 XAI Desktop 使用我们真实下载并微调的 Qwen3.5-0.8B**，云端使用 Cloudflare 托管的 Mistral-7B + LoRA。详见 [CLOUDFLARE.md](CLOUDFLARE.md)。
+- 云端推理现在由 **Cloudflare Workers AI 自己运行**：基座 `@cf/mistral/mistral-7b-instruct-v0.2-lora` + 已上传到 Cloudflare 账户的中文 LoRA fine-tune `xring-ai-zh`（API 模型 ID 仍为 `xring-ai1.0:0.8b` 以保持兼容）。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此**本地 XAI Desktop 使用我们真实下载并微调的 Qwen3.5-0.8B**，云端使用 Cloudflare 托管的 Mistral-7B + LoRA。详见 [CLOUDFLARE.md](CLOUDFLARE.md)。
 
 > 基础模型与训练数据体积较大，不直接提交进仓库。按下面步骤下载后可复现训练。
 
@@ -53,7 +53,7 @@ python model/download_data.py
 
 ## Ollama / Hugging Face
 
-- Ollama：<https://ollama.com/minecraftcaldson/xring-ai>（`ollama run minecraftcaldson/xring-ai:0.8b --think=false`）
+- Ollama：<https://ollama.com/minecraftcaldson/xring-ai1.0>（`ollama run minecraftcaldson/xring-ai1.0:0.8b --think=false`）
 - Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>（完整 safetensors + Q8_0 GGUF）
 - GGUF 由 llama.cpp 从合并后的模型转换；Ollama 已发布，Hugging Face 上传由 `huggingface/upload.py` 完成。
 - 详细步骤见 [OLLAMA.md](OLLAMA.md) 和 [HUGGINGFACE.md](HUGGINGFACE.md)。
@@ -88,7 +88,7 @@ npm start
 irm https://xai.caldson.us.ci/install.ps1 | iex
 ```
 
-安装脚本会准备 Ollama 与 Python、下载 XAI Desktop、拉取 `xring-ai:0.8b` 并创建桌面/开始菜单快捷方式；安装后的 Desktop 默认使用 Ollama 提供本地模型。
+安装脚本会准备 Ollama 与 Python、下载 XAI Desktop、拉取 `xring-ai1.0:0.8b` 并创建桌面/开始菜单快捷方式；安装后的 Desktop 默认使用 Ollama 提供本地模型。
 
 Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 Tools 开关，工具默认全部启用**。支持：
 
@@ -132,15 +132,12 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
 - 控制台：`https://xai.caldson.us.ci/index.html`（Vitual XRing 的 `xai.html` 会直接跳转到此页面）
 - 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/撤销。
 - OpenAI Chat Completions、Anthropic Messages 均可用，支持内置 `web-search`、`web-fetch` 工具。
-- 云端模型：优先使用真实的 `xring-ai:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。响应里的 `xai_backend`（`upstream` / `workers-ai`）与 `GET /health` 会标明实际后端。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
+- 云端模型：优先使用真实的 `xring-ai1.0:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。响应里的 `xai_backend`（`upstream` / `workers-ai`）与 `GET /health` 会标明实际后端。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
 - 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`；稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。本机必须开机时才能提供真实模型；真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
 - 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 API 消费记录、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建 API Key；查看 API 文档；设置每日/每周/每月预算。
 - 云端模型会自动读取当前余额、今日/30 天/累计消费与预算，因此可以回答“我余额多少、预算用了多少”等问题。
-- 计费时段按 Asia/Shanghai：
-  - 峰：周一~周五 09:00–12:59、16:00–17:59，价格 ×2
-  - 谷：其余时间（含周末全天），价格 ×1
-- 计费项：输入 0.01 VTX/100 字符；输出 0.01 VTX/100 字符；Token 0.01 VTX/10000 tok；算力 0.05 VTX/10000 tok；缓存命中 0.01 VTX/10000 cached tok。
-- 扣款标题：`XAI信息峰` / `XAI信息谷`；描述：`输入{x} VTX 输出 {y} VTX`。
+- 计费：当前模型 `xring-ai1.0:0.8b` 在 **2027-01-10 23:59:59（Asia/Shanghai）前限时免费**；限免结束后输入 0.05 VTX/字符、输出 0.05 VTX/字符，不区分峰谷。
+- 扣款标题：限免期间 `XRing AI 1.0 限时免费`；限免结束后 `XRing AI 1.0`。响应中的 `xai_billing` 包含 `free`、`free_until`、`charge_cents`、`charge` 等字段。
 - 云网站（<https://xai.caldson.us.ci/index.html>）提供消费记录（24 小时 / 1 周 / 1 月 / 1 年 / 自定义）、Token 消耗、今日与累计消费、创建 API Key、查看文档、VTX 余额与每日/每周/每月预算。
 
 ## 仓库结构
@@ -153,6 +150,7 @@ worker/     Cloudflare Worker：云端 API、计费、用量、预算、API Key
 cloud-model/ 本机 llama.cpp + 隧道桥接真实模型到云端（启动/停止脚本）
 huggingface/ 模型卡、上传脚本、HF Space 文件（需 PRO）
 docs/       云模型调研、截图
+DSH.md      在 DeepSeek Harness 中添加 XRing AI 模型栏的配置
 API-docs.*  API 文档
 ```
 

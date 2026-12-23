@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-  Stop the local xring-ai:0.8b cloud bridge processes.
+  Stop the local xring-ai1.0:0.8b cloud bridge processes.
 
 .DESCRIPTION
   Stops llama-server, tunnelmole, and cloudflared started for the cloud bridge.

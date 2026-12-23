@@ -267,7 +267,7 @@ def main() -> int:
             break
 
     metadata = {
-        "model_id": "xring-ai:0.8b",
+        "model_id": "xring-ai1.0:0.8b",
         "cloud_base_model": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
         "local_base_model": "mistralai/Mistral-7B-Instruct-v0.2",
         "dataset": "shibing624/alpaca-zh",

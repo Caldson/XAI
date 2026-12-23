@@ -1,11 +1,18 @@
-/* XAI Cloud API — xring-ai:0.8b
+/* XAI Cloud API — xring-ai1.0:0.8b
  * OpenAI Chat Completions + Anthropic Messages, VTX billing, built-in web tools.
  */
 import docsHtml from "./api-docs.html";
 import dashboardHtml from "./index.html";
 import installPs from "./install.ps1";
 const XAI_VERSION = "0.8.0";
-const MODEL_ID = "xring-ai:0.8b";
+const MODEL_ID = "xring-ai1.0:0.8b";
+const MODEL_PRICING = {
+  inputPerChar: 0.05,
+  outputPerChar: 0.05,
+  freeUntil: "2027-01-10T23:59:59+08:00"
+};
+const FREE_UNTIL_MS = Date.parse(MODEL_PRICING.freeUntil);
+function isFreeNow(now = Date.now()) { return now < FREE_UNTIL_MS; }
 const VTX_BASE = "https://xsmmc.caldson.us.ci";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" };
 
@@ -94,16 +101,23 @@ function isPeak(date = new Date()) {
 }
 
 function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak) {
-  const factor = peak ? 2 : 1;
-  const inputCost = (inputChars * 0.01 / 100 + inputTokens * 0.01 / 10000 + cachedTokens * 0.01 / 10000 + (inputTokens + outputTokens) * 0.05 / 10000) * factor;
-  const outputCost = (outputChars * 0.01 / 100 + outputTokens * 0.01 / 10000) * factor;
+  if (isFreeNow()) {
+    return {
+      peak, factor: 1, free: true, free_until: MODEL_PRICING.freeUntil,
+      input_cost: 0, output_cost: 0, total: 0, charge_cents: 0, charge: "0.00",
+      title: "XRing AI 1.0 限时免费", description: "限免期间不扣费"
+    };
+  }
+  const inputCost = inputChars * MODEL_PRICING.inputPerChar;
+  const outputCost = outputChars * MODEL_PRICING.outputPerChar;
   const total = inputCost + outputCost;
   const cents = total > 0 ? Math.max(1, Math.ceil(total * 100)) : 0;
   return {
-    peak, factor, input_cost: Number(inputCost.toFixed(6)), output_cost: Number(outputCost.toFixed(6)),
+    peak, factor: 1, free: false, free_until: MODEL_PRICING.freeUntil,
+    input_cost: Number(inputCost.toFixed(6)), output_cost: Number(outputCost.toFixed(6)),
     total: Number(total.toFixed(6)), charge_cents: cents, charge: (cents / 100).toFixed(2),
-    title: peak ? "XAI信息峰" : "XAI信息谷",
-    description: `输入${inputCost.toFixed(4)} VTX 输出 ${outputCost.toFixed(4)} VTX`
+    title: "XRing AI 1.0",
+    description: `输入${inputChars}字符 输出 ${outputChars}字符`
   };
 }
 
@@ -251,7 +265,7 @@ function shouldInjectUsage(messages) {
   return /余额|消费|预算|花了|用了多少|用量|费用|账单|spent|budget|balance|billing|cost|usage|VTX/i.test(lastUserText(messages));
 }
 
-const XAI_IDENTITY = "你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
+const XAI_IDENTITY = "你是 xring-ai1.0:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai1.0:0.8b，不是 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
 
 function prepareMessages(messages, context) {
   const list = Array.isArray(messages) ? messages : [];
@@ -269,7 +283,7 @@ async function usageContext(env, account) {
   const monthStart = now - 30 * 86400000;
   const summary = await usageSummary(env, account.login, monthStart, now);
   const budget = await readBudget(env, account.login);
-  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前时段：${isPeak() ? "峰（2 倍）" : "谷（原价）"}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
+  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前模型 xring-ai1.0:0.8b：${isFreeNow() ? "限时免费中（至 2027-01-10 23:59 +08:00）" : "输入 0.05 VTX/字符，输出 0.05 VTX/字符"}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
 }
 
 async function handleUsage(request, env) {
@@ -337,7 +351,7 @@ async function handleApiKeyDelete(request, env, id) {
 
 async function upstreamChat(env, messages, options) {
   const tools = options.tools;
-  // 1) OpenAI-compatible upstream (e.g. the xring-ai:0.8b Hugging Face Space running llama.cpp)
+  // 1) OpenAI-compatible upstream (e.g. the xring-ai1.0:0.8b Hugging Face Space running llama.cpp)
   const baseUrl = env.UPSTREAM_BASE_URL || (env.DEEPSEEK_API_KEY ? "https://api.deepseek.com/v1" : env.OPENAI_API_KEY ? "https://api.openai.com/v1" : "");
   const apiKey = env.UPSTREAM_API_KEY || env.DEEPSEEK_API_KEY || env.OPENAI_API_KEY || "";
   const model = env.UPSTREAM_MODEL || (env.DEEPSEEK_API_KEY ? "deepseek-chat" : env.OPENAI_API_KEY ? "gpt-4o-mini" : "");
@@ -429,7 +443,7 @@ async function handleOpenAI(request, env) {
   if (!token) return json({ error: { message: "缺少 VTX Token：请使用 Authorization: Bearer <token>", type: "unauthorized" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ error: { message: "VTX Token 无效或已过期", type: "unauthorized" } }, 401);
-  const budgetHit = await checkBudget(env, account.login, 1);
+  const budgetHit = isFreeNow() ? null : await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ error: { message: `已超过${budgetHit.period === "daily" ? "每日" : budgetHit.period === "weekly" ? "每周" : "每月"}预算（${budgetHit.limit} VTX），当前已消费 ${budgetHit.spent.toFixed(2)} VTX`, type: "budget_exceeded" } }, 402);
   const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
   const sentMessages = prepareMessages(body.messages, context);
@@ -446,7 +460,7 @@ async function handleOpenAI(request, env) {
   const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak());
   let billingResult = null;
   try { billingResult = await bill(token, pricing, env); } catch (error) { billingResult = { error: String(error.message || error) }; }
-  const billing = { ...pricing, billed: Boolean(billingResult && !billingResult.error), error: billingResult && billingResult.error ? billingResult.error : undefined };
+  const billing = { ...pricing, billed: Boolean(billingResult && !billingResult.error && !billingResult.skipped), skipped: Boolean(billingResult && billingResult.skipped), error: billingResult && billingResult.error ? billingResult.error : undefined };
   await appendUsage(env, account.login, {
     at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
     completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0,
@@ -481,7 +495,7 @@ async function handleAnthropic(request, env) {
   if (!token) return json({ type: "error", error: { type: "authentication_error", message: "缺少 VTX Token" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ type: "error", error: { type: "authentication_error", message: "VTX Token 无效或已过期" } }, 401);
-  const budgetHit = await checkBudget(env, account.login, 1);
+  const budgetHit = isFreeNow() ? null : await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
   const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
   const converted = anthropicToOpenAI(body);
@@ -503,7 +517,7 @@ async function handleAnthropic(request, env) {
     at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
     completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: 0,
     input_chars: messageChars(converted.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
-    peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error)
+    peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error && !billing.skipped)
   });
   const blocks = [];
   if (message.tool_calls && message.tool_calls.length) {
@@ -520,7 +534,7 @@ async function handleAnthropic(request, env) {
     id: "msg_" + crypto.randomUUID().replace(/-/g, ""), type: "message", role: "assistant", model: body.model || MODEL_ID,
     content: blocks, stop_reason: message.tool_calls && message.tool_calls.length ? "tool_use" : "end_turn", stop_sequence: null,
     usage: { input_tokens: Number(usage.prompt_tokens) || 0, output_tokens: Number(usage.completion_tokens) || 0 },
-    xai_billing: { ...pricing, billed: Boolean(billing && !billing.error), error: billing && billing.error ? billing.error : undefined },
+    xai_billing: { ...pricing, billed: Boolean(billing && !billing.error && !billing.skipped), skipped: Boolean(billing && billing.skipped), error: billing && billing.error ? billing.error : undefined },
     xai_backend: result.xai_backend || "",
     xai_tool_events: result.xai_tool_events || []
   });

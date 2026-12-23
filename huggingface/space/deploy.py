@@ -1,4 +1,4 @@
-r"""Create/update the xring-ai:0.8b Hugging Face Docker Space.
+r"""Create/update the xring-ai1.0:0.8b Hugging Face Docker Space.
 
 Usage (PowerShell):
   $env:HF_HOME = "C:\Users\minec\Desktop\项目\GitHub\XAI\.hf_home"
@@ -116,7 +116,7 @@ def main() -> int:
         repo_id=repo_id,
         repo_type="space",
         ignore_patterns=UPLOAD_IGNORE,
-        commit_message="Deploy xring-ai:0.8b llama.cpp server",
+        commit_message="Deploy xring-ai1.0:0.8b llama.cpp server",
     )
     print(f"[hf] uploaded README.md, Dockerfile, start.sh -> {page}", flush=True)
     print(f"[hf] space page:   {page}", flush=True)
