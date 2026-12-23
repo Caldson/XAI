@@ -47,6 +47,18 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 .method{font:700 11px/1 ui-monospace,Consolas,monospace;padding:5px 8px;border-radius:6px;color:#fff;background:#2563eb;letter-spacing:.05em}
 .method.get{background:#059669}.method.delete{background:#dc2626}.method.post{background:#2563eb}
 .endpoint code{background:#f5f6fa;padding:5px 8px;font-size:12.5px}
+.model-status{border:1px solid var(--line);border-radius:12px;padding:16px 18px 10px;background:linear-gradient(180deg,#fbfcff,#fff);margin:14px 0 18px}
+.ms-row{display:grid;grid-template-columns:minmax(210px,1.15fr) 2.2fr auto;align-items:center;gap:12px;padding:8px 0}
+.ms-name{font-size:13px;font-weight:700;color:#111827;white-space:nowrap}
+.ms-name span{font-weight:500;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.ms-track{height:14px;border-radius:999px;background:#eef2f7;overflow:hidden;min-width:100px}
+.ms-fill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#4d6bfe,#8aa2ff)}
+.ms-fill.old{width:52%;background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+.ms-status{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.ms-status.on{background:#ecfdf5;color:#047857}
+.ms-status.old{background:#fffbeb;color:#92400e}
+.ms-note{font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:9px;margin-top:4px;line-height:1.6}
+@media(max-width:640px){.ms-row{grid-template-columns:1fr auto;gap:4px 10px}.ms-track{grid-column:1/-1;order:3}.ms-name{white-space:normal}.model-status{padding:12px 13px 8px}}
 .footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:#9ca3af;font-size:12.5px}
 @media(max-width:1000px){main{padding:28px 28px 70px}.sidebar{width:190px;flex-basis:190px;padding-left:14px}}
 @media(max-width:860px){.layout{display:block}.sidebar{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:9px 16px;white-space:nowrap}.sidebar h3{display:none}.sidebar a{display:inline-block;margin:0;padding:5px 9px}main{max-width:none;padding:24px 18px 60px}.doc-hero h1{font-size:27px}.topbar{padding:8px 14px;gap:10px}.top-actions{gap:8px}.switch-label{display:none}section.doc-section h2{font-size:21px}}
@@ -77,6 +89,24 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h1>XAI API 文档</h1>
   <p>XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completions 与 Anthropic Messages，支持流式响应、内置联网工具、API Key、用量与预算。<span class="badge">Beta</span></p>
 </div>
+
+<section class="doc-section" id="model-status">
+  <h2>版本状态</h2>
+  <p>XRing AI 2.0 是当前发布版本；XRing AI 1.0 已过时，仅作为 legacy 兼容保留。</p>
+  <div class="model-status" role="img" aria-label="XRing AI 2.0 (xring-ai2.0) release on; XRing AI 1.0 (xring-ai1.0) out of date">
+    <div class="ms-row">
+      <div class="ms-name">XRing AI 2.0 <span>(xring-ai2.0)</span></div>
+      <div class="ms-track"><div class="ms-fill"></div></div>
+      <div class="ms-status on">release on</div>
+    </div>
+    <div class="ms-row">
+      <div class="ms-name">XRing AI 1.0 <span>(xring-ai1.0)</span></div>
+      <div class="ms-track"><div class="ms-fill old"></div></div>
+      <div class="ms-status old">out of date</div>
+    </div>
+    <div class="ms-note">条形图示意：2.0 为当前版本（0.5b / 0.8b 已发布；1b 仍在规划中）；1.0 已过时，仅保留 legacy 兼容，后续将逐步退出。</div>
+  </div>
+</section>
 
 <section class="doc-section" id="overview">
   <h2>概述</h2>
@@ -330,6 +360,24 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <p>Cloud API for XRing AI 2.0 (Beta) and legacy 1.0. OpenAI Chat Completions and Anthropic Messages compatible, with SSE streaming, built-in web tools, API keys, usage and budgets.<span class="badge">Beta</span></p>
 </div>
 
+<section class="doc-section" id="model-status">
+  <h2>Model lifecycle</h2>
+  <p>XRing AI 2.0 is the current release; XRing AI 1.0 is out of date and kept only as a legacy compatibility path.</p>
+  <div class="model-status" role="img" aria-label="XRing AI 2.0 (xring-ai2.0) release on; XRing AI 1.0 (xring-ai1.0) out of date">
+    <div class="ms-row">
+      <div class="ms-name">XRing AI 2.0 <span>(xring-ai2.0)</span></div>
+      <div class="ms-track"><div class="ms-fill"></div></div>
+      <div class="ms-status on">release on</div>
+    </div>
+    <div class="ms-row">
+      <div class="ms-name">XRing AI 1.0 <span>(xring-ai1.0)</span></div>
+      <div class="ms-track"><div class="ms-fill old"></div></div>
+      <div class="ms-status old">out of date</div>
+    </div>
+    <div class="ms-note">Schematic bars: 2.0 is current (0.5b / 0.8b released; 1b still planned); 1.0 is out of date legacy and will be phased out.</div>
+  </div>
+</section>
+
 <section class="doc-section" id="overview">
   <h2>Overview</h2>
   <p>XAI is XRing's cloud model service. The base URL is <code>https://xai.caldson.us.ci/v1/</code> and the console is at <a href="/index.html">/index.html</a>. Use any OpenAI-compatible SDK with <code>/v1/chat/completions</code>, or the Anthropic format at <code>/v1/messages</code>.</p>
@@ -581,6 +629,24 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h1>XAI API ドキュメント</h1>
   <p>XRing AI 2.0（Beta）および legacy 1.0 のクラウド API。OpenAI Chat Completions と Anthropic Messages に対応し、SSE ストリーミング、組み込み Web ツール、API キー、使用量、予算管理を提供します。<span class="badge">Beta</span></p>
 </div>
+
+<section class="doc-section" id="model-status">
+  <h2>モデルの状態</h2>
+  <p>XRing AI 2.0 が現行リリースです。XRing AI 1.0 は out of date（旧版）で、legacy 互換としてのみ残しています。</p>
+  <div class="model-status" role="img" aria-label="XRing AI 2.0 (xring-ai2.0) release on; XRing AI 1.0 (xring-ai1.0) out of date">
+    <div class="ms-row">
+      <div class="ms-name">XRing AI 2.0 <span>(xring-ai2.0)</span></div>
+      <div class="ms-track"><div class="ms-fill"></div></div>
+      <div class="ms-status on">release on</div>
+    </div>
+    <div class="ms-row">
+      <div class="ms-name">XRing AI 1.0 <span>(xring-ai1.0)</span></div>
+      <div class="ms-track"><div class="ms-fill old"></div></div>
+      <div class="ms-status old">out of date</div>
+    </div>
+    <div class="ms-note">棒グラフはイメージです：2.0 が現行（0.5b / 0.8b 公開済み、1b は計画中）、1.0 は out of date の legacy で順次廃止予定です。</div>
+  </div>
+</section>
 
 <section class="doc-section" id="overview">
   <h2>概要</h2>

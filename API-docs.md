@@ -8,6 +8,7 @@ XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completi
 
 ## 目录
 
+- [版本状态](#版本状态)
 - [概述](#概述)
 - [快速开始](#快速开始)
 - [认证](#认证)
@@ -22,6 +23,18 @@ XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completi
 - [API Key 管理](#api-key-管理)
 - [错误码](#错误码)
 - [常见问题](#常见问题)
+
+## 版本状态
+
+```text
+XRing AI 2.0 (xring-ai2.0)  ████████████████████  release on
+XRing AI 1.0 (xring-ai1.0)  ██████████░░░░░░░░░░  out of date
+```
+
+- **XRing AI 2.0 (xring-ai2.0) — release on**：当前发布版本，`0.5b` / `0.8b` 可用；`1b` 仍在规划中（尚未训练/发布）。
+- **XRing AI 1.0 (xring-ai1.0) — out of date**：已过时，仅作为 legacy 兼容保留，后续将逐步退出。
+
+交互版文档顶部有对应的条形统计图（中文 / English / 日本語）。
 
 ## 概述
 
