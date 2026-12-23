@@ -4,8 +4,10 @@
 > 没有改动 `xring-ai1.0:0.8b` 的现有资产，也没有改动 `model/train.py`、
 > `model/train_mistral_lora.py`、`server/`、`worker/`、`desktop/`、安装脚本等
 > Lead 负责的文件。新增内容全部在 `model/xring2/`、`models/xring2/` 和本文件；
-> README 只追加了实验线说明。未上传/发布到 HF 或 Ollama registry；
-> 模型权重与数据集未入库。
+> README 只追加了实验线说明。最初未上传/发布到 HF 或 Ollama registry；
+> **2026-12-23 晚**按用户授权把 0.5b/0.8b 以非思考打包发布到 Ollama registry
+> （`minecraftcaldson/xring-ai2.0:{0.5b,0.8b}`，见 `OLLAMA.md` 与 §4）；
+> HF 未上传；1b / coder 未训练、未发布；模型权重与数据集未入库。
 
 ## 0. 结论速览
 
@@ -225,8 +227,10 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
 - 产物：`models/xring2/xring-ai2.0-0.5b/`（完整 HF 格式）与
   `models/xring2/xring-ai2.0-0.5b-q8_0.gguf`（811,841,216 字节，Q8_0）；
   `model/xring2/Modelfile.xring-ai2.0-0.5b`。
-- 本地 Ollama tag `xring-ai2.0:0.5b` 已创建（未发布）。单句身份问答可正常回答，
-  但**未做系统评测**；`0.5b` 是产品名，真实基座仍是 Qwen3.5-0.8B（basic 数据）。
+- 已发布到 Ollama registry：`minecraftcaldson/xring-ai2.0:0.5b`（2026-12-23；
+  使用 `xring-ai2.0-0.5b-q8_0-ollama.gguf` 非思考打包，`ollama show` Capabilities
+  仅 `completion`；见 `OLLAMA.md`）。单句身份问答可正常回答，但**未做系统评测**；
+  `0.5b` 是产品名，真实基座仍是 Qwen3.5-0.8B（basic 数据）。
 
 **未跑的档位**：1b / coder（需 Qwen3.5-2B）只交付配置与数据，未训练。
 
@@ -300,9 +304,10 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
 6. **视觉**：`llama-mtmd-cli` 路径已实测；`llama-server --mmproj` 与云端
    Worker 图片透传未实现；Ollama 的 mmproj 打包未验证；0.8B 视觉质量粗糙，
    需要评测。详见 `model/xring2/vision/README.md`。
-7. **未做**：HF/Ollama registry 上传、正式 benchmark、安全/偏见评估、
-   数据集公开许可 NOTICE 文件。本地 Ollama tag `xring-ai2.0:0.5b` 与
-   `xring-ai2.0:0.8b` 已创建。
+7. **未做**：HF 上传、1b / coder 训练与发布、正式 benchmark、安全/偏见评估、
+   数据集公开许可 NOTICE 文件。Ollama registry 已按用户授权发布
+   `minecraftcaldson/xring-ai2.0:0.5b` 与 `:0.8b`（非思考打包，验证见 `OLLAMA.md`）；
+   本地 Ollama tag 与远端模型层 digest 一致。
 8. **时间盒**：没有启动长训练；两个 0.8B 基座训练各约 5.5–6.6 分钟（8 线程）；
    结束后应停止训练进程并回收内存（见 §7）。
 
@@ -317,7 +322,7 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
 | `models/xring2/xring-ai2.0-0.5b/` | basic 档 16 步 LoRA 的完整 HF 目录（`model.safetensors` 3,412,002,208 字节、metadata、训练日志） |
 | `models/xring2/xring-ai2.0-0.5b-q8_0.gguf` | 811,841,216 字节（Q8_0，纯文本） |
 | `models/xring2/mmproj-qwen3.5-0.8b.gguf` | 207,345,952 字节（视觉塔 mmproj；可配任意 Qwen3.5-0.8B 基座的文本 GGUF，包括现有 xring-ai1.0 和本次 0.5b/0.8b） |
-| `model/xring2/Modelfile.xring-ai2.0-{0.5b,0.8b}` | 本地 Ollama 导入模板；已本地创建 `xring-ai2.0:0.5b` / `xring-ai2.0:0.8b`（未发布到 registry） |
+| `model/xring2/Modelfile.xring-ai2.0-{0.5b,0.8b}` | Ollama Modelfile（FROM 指向 `*-ollama.gguf`，非思考模板）；2026-12-23 已发布 `minecraftcaldson/xring-ai2.0:0.5b` / `:0.8b`（见 `OLLAMA.md`） |
 | `models/xring2/{train-0.5b.log,train-0.8b.log,gguf-0.5b-export.log,gguf-0.8b-export.log,mmproj-convert.log}` | 实跑日志 |
 | `models/xring2/test-outputs/*.txt` | 测试输出（gitignored） |
 | `model/xring2/data/manifest.json` | 数据源/许可/哈希/计数/页面清单（**不 gitignore**，可审计） |

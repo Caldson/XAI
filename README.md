@@ -1,12 +1,13 @@
 # XAI
 
-**xring-ai1.0:0.8b** — XRing 的 AI 助手，包含真实下载并微调的 0.8B 模型、本地 API / Desktop、云端 API 与计费。
+**XRing AI 2.0（Beta）** — XRing 的 AI 助手。现已发布 `xring-ai2.0:0.5b` / `xring-ai2.0:0.8b`，包含本地 API / Desktop、云端 API 与计费；legacy `xring-ai1.0:0.8b` 继续可用。`xring-ai2.0:1b` 尚未训练/发布。
 
 - Cloud Base URL：<https://xai.caldson.us.ci/v1/>
 - API 文档：<https://xai.caldson.us.ci/api-docs/>
 - XAI Desktop：<http://127.0.0.1:4350>（备用端口 4372 / 5050 / 8080）
-- Ollama：<https://ollama.com/minecraftcaldson/xring-ai1.0>
-- Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>
+- Ollama（XRing AI 2.0）：<https://ollama.com/minecraftcaldson/xring-ai2.0>（`0.5b` / `0.8b`）
+- Ollama（legacy 1.0）：<https://ollama.com/minecraftcaldson/xring-ai1.0>
+- Hugging Face（legacy 1.0）：<https://huggingface.co/Caldson/xring-ai-0.8b>
 - 使用说明：[OLLAMA.md](OLLAMA.md)、[HUGGINGFACE.md](HUGGINGFACE.md)、[CLOUDFLARE.md](CLOUDFLARE.md)、[DSH.md](DSH.md)
 
 ![XAI Desktop](desktop/preview.png)
@@ -19,7 +20,7 @@
 - 微调：`model/train.py` 在 CPU 上对语言模型 Linear 层做 LoRA（rank 8、alpha 16）微调，使用 AdamW + 余弦学习率调度 + gradient checkpointing，随后合并 LoRA 导出 `models/xring-ai-0.8b`。
 - 训练过程写入 `training_log.jsonl`，导出元数据写入 `models/xring-ai-0.8b/xai_training_metadata.json`。
 - 云端 API 的模型服务与本地模型分开：本地/外接模型免费；云端 AI 聊天限免，云端开发 API `xai.caldson.us.ci/v1/` 使用 VTX 计费。
-- 云端推理优先使用**真实的 `xring-ai1.0:0.8b`**：本机 llama.cpp server 通过隧道暴露给 Cloudflare Worker，Worker 负责认证、VTX 计费、工具与协议转换；本机关机/上游不可用时自动回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + 中文 LoRA `xring-ai-zh`），响应里的 `xai_backend` 会标明 `upstream` 或 `workers-ai`。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此真实模型目前依赖本机桥接；真正不依赖本机的托管方案（HF PRO Space / VPS）见 [cloud-model/README.md](cloud-model/README.md) 与 [docs/cloud-model-plan.md](docs/cloud-model-plan.md)。
+- 云端推理默认使用 **XRing AI 2.0（Beta）**：`xring-ai2.0:0.5b` 与 `xring-ai2.0:0.8b` 由本机 llama.cpp server 通过隧道暴露给 Cloudflare Worker，Worker 负责认证、VTX 计费、工具与协议转换；`xring-ai2.0:1b` 尚未训练/发布。legacy `xring-ai1.0:0.8b` 仍可用，并在上游不可达时回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + 中文 LoRA `xring-ai-zh`）；2.0 上游不可达会明确返回错误，不冒充 2.0。响应里的 `xai_backend` 会标明 `upstream` 或 `workers-ai`。真正不依赖本机的托管方案（HF PRO Space / VPS）见 [cloud-model/README.md](cloud-model/README.md) 与 [docs/cloud-model-plan.md](docs/cloud-model-plan.md)。
 
 > 基础模型与训练数据体积较大，不直接提交进仓库。按下面步骤下载后可复现训练。
 
@@ -58,13 +59,15 @@ python model/download_data.py
 - GGUF 由 llama.cpp 从合并后的模型转换；Ollama 已发布，Hugging Face 上传由 `huggingface/upload.py` 完成。
 - 详细步骤见 [OLLAMA.md](OLLAMA.md) 和 [HUGGINGFACE.md](HUGGINGFACE.md)。
 
-## XRing 2.0 / Coder 1.0 实验线（可选）
+## XRing AI 2.0（Beta） / Coder 1.0 实验线
 
-新增下一代模型的数据、训练脚本、四档配置与视觉原型，目录在 [`model/xring2/`](model/xring2/README.md)，完整说明见 [`docs/xring2-plan.md`](docs/xring2-plan.md)。
+XRing AI 2.0 已发布为 **Beta**：`xring-ai2.0:0.5b`（默认）与 `xring-ai2.0:0.8b` 已上架 Ollama registry，并接入 `https://xai.caldson.us.ci/v1/` 与 Vitual XRing 的 AI 聊天（模型名 `XRing AI 2.0 [Beta]`，模型 ID `xring-ai2.0:0.8b`）。`xring-ai2.0:1b` 需要 Qwen3.5-2B，目前没有权重、未训练、未发布，请勿当作可用模型。
+
+数据、训练脚本、配置与视觉原型在 [`model/xring2/`](model/xring2/README.md)，完整说明见 [`docs/xring2-plan.md`](docs/xring2-plan.md)。发布细节与验证见 [`OLLAMA.md`](OLLAMA.md)。
 
 - 分级数据：`basic` / `medium` / `most` / `coder`，共 27,692 条，覆盖中文 / English / 日本語，来源包括 Python 官方教程、MDN、CodeAlpaca、Amenokaku、alpaca-zh。
 - 基座映射：Qwen3.5 官方没有 0.5B / 1B 小模型，因此 `xring-ai2.0:0.5b` / `:0.8b` 用 Qwen3.5-0.8B（basic / medium 数据），`:1b` / `xring-ai-coder1.0` 用 Qwen3.5-2B（most / coder 数据）；产品名不是真实参数量，已在配置与文档中注明。
-- 本次实跑：`xring-ai2.0:0.5b`（basic 数据）与 `xring-ai2.0:0.8b`（medium 数据）各做了一轮 CPU LoRA 16 步 PoC，均未收敛、质量有限；`1b` / `coder` 目前以配置和数据为主（需 Qwen3.5-2B）。GGUF/模型文件在 `models/xring2/`（gitignored），本地 Ollama tag 已创建，未发布到 registry。
+- 发布状态：`0.5b`（basic 数据）与 `0.8b`（medium 数据）各做了一轮 CPU LoRA 16 步 PoC，均未收敛、质量有限，所以标注 Beta；Ollama registry 为 `minecraftcaldson/xring-ai2.0:0.5b` / `:0.8b`（非思考打包，Capabilities 只有 completion）。`1b` / `coder` 目前以配置和数据为主（需 Qwen3.5-2B），未发布。
 - 视觉：Qwen3.5-0.8B 本身是多模态模型；用 `mmproj` GGUF + 文本 GGUF 已能通过 `llama-mtmd-cli` 读图（`models/xring2/mmproj-qwen3.5-0.8b.gguf`），但尚未接入 XAI Desktop/云端图片透传。
 
 ## 本地运行
@@ -145,12 +148,12 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
 - 控制台：`https://xai.caldson.us.ci/index.html`（Vitual XRing 的 `xai.html` 会直接跳转到此页面）
 - 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/删除。
 - OpenAI Chat Completions、Anthropic Messages 均可用，支持内置 `web-search`、`web-fetch` 工具。
-- 云端模型：优先使用真实的 `xring-ai1.0:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。响应里的 `xai_backend`（`upstream` / `workers-ai`）与 `GET /health` 会标明实际后端。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
-- 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`；稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。本机必须开机时才能提供真实模型；真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
+- 云端模型：可用 `xring-ai2.0:0.5b`（默认）、`xring-ai2.0:0.8b`、legacy `xring-ai1.0:0.8b`；`xring-ai2.0:1b` 尚未发布。2.0 使用本机 llama.cpp server（0.5b / 0.8b 两个实例）+ 隧道；legacy 1.0 也由本机 llama.cpp 提供，并在上游不可达时回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。请以 `GET /v1/models` 和 `GET /health` 为准；2.0 上游不可用会返回 502，不会用回退模型冒充。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
+- 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`（1.0 桥接）；2.0 使用本机 llama.cpp 0.5b/0.8b 实例，需保持本机与隧道在线，具体见 [cloud-model/README.md](cloud-model/README.md)。稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
 - 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 **API 消费趋势图**（仅统计付费 API 调用；AI 聊天限免不计入）、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建/删除 API Key；查看 API 文档；设置每日/每周/每月预算。
 - 云端模型会自动读取当前余额、今日/30 天/累计消费与预算，因此可以回答“我余额多少、预算用了多少”等问题。
 - 计费：**AI 聊天限免**（Vitual XRing AI 聊天页 / XAI Desktop 云端聊天，VTX 登录 Token）至 **2027-01-10 23:59:59（Asia/Shanghai）**；**常规开发 API 仍付费**：API Key 调用或不带聊天渠道标记的 `/v1` 调用按输入 0.05 VTX/字符、输出 0.05 VTX/字符计费，不区分峰谷。API Key 调用始终付费。
-- 扣款标题：AI 聊天限免期间 `XRing AI 1.0 限时免费`；常规开发 API 和限免结束后 `XRing AI 1.0`。响应中的 `xai_billing` 包含 `free`、`free_until`、`charge_cents`、`charge` 等字段。
+- 扣款标题：AI 聊天限免期间 2.0 为 `XRing AI 2.0 限时免费`、legacy 1.0 为 `XRing AI 1.0 限时免费`；常规开发 API 和限免结束后分别为 `XRing AI 2.0` / `XRing AI 1.0`。响应中的 `xai_billing` 包含 `free`、`free_until`、`charge_cents`、`charge` 等字段。
 - 云网站（<https://xai.caldson.us.ci/index.html>）提供 API 消费趋势图（24 小时 / 1 周 / 1 月 / 1 年 / 自定义，仅付费 API）、Token 消耗、今日与累计消费、创建/删除 API Key、查看文档、VTX 余额与每日/每周/每月预算。
 
 ## 仓库结构

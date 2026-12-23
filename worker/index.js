@@ -1,11 +1,37 @@
-/* XAI Cloud API — xring-ai1.0:0.8b
+/* XAI Cloud API — XRing AI 2.0 (default xring-ai2.0:0.5b) + legacy 1.0
  * OpenAI Chat Completions + Anthropic Messages, VTX billing, built-in web tools.
  */
 import docsHtml from "./api-docs.html";
 import dashboardHtml from "./index.html";
 import installPs from "./install.ps1";
 const XAI_VERSION = "0.8.0";
-const MODEL_ID = "xring-ai1.0:0.8b";
+const DEFAULT_MODEL_ID = "xring-ai2.0:0.5b";
+const MODEL_IDS = ["xring-ai2.0:0.5b", "xring-ai2.0:0.8b", "xring-ai1.0:0.8b"];
+const LEGACY_MODEL_ID = "xring-ai1.0:0.8b";
+const PENDING_MODEL_IDS = ["xring-ai2.0:1b"];
+const MODEL_ID = DEFAULT_MODEL_ID; // kept as the default alias for older call sites
+const MODEL_ALIASES = {
+  "xring-ai2.0": "xring-ai2.0:0.5b",
+  "xring-ai2.0:latest": "xring-ai2.0:0.5b",
+  "xring-ai2.0:0.5": "xring-ai2.0:0.5b",
+  "xring-ai2.0:0.8": "xring-ai2.0:0.8b",
+  "xring-ai1.0": "xring-ai1.0:0.8b",
+  "xring-ai1.0:latest": "xring-ai1.0:0.8b"
+};
+function normalizeModel(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return DEFAULT_MODEL_ID;
+  return MODEL_ALIASES[raw] || raw;
+}
+function modelFamily(modelId) {
+  return String(modelId || "").startsWith("xring-ai2.0") ? "XRing AI 2.0" : "XRing AI 1.0";
+}
+function modelLabel(modelId) {
+  if (modelId === "xring-ai2.0:0.5b") return "XRing AI 2.0 0.5B";
+  if (modelId === "xring-ai2.0:0.8b") return "XRing AI 2.0 0.8B";
+  if (modelId === "xring-ai2.0:1b") return "XRing AI 2.0 1B";
+  return "XRing AI 1.0 0.8B";
+}
 const MODEL_PRICING = {
   inputPerChar: 0.05,
   outputPerChar: 0.05,
@@ -100,12 +126,13 @@ function isPeak(date = new Date()) {
   return (minutes >= 540 && minutes < 780) || (minutes >= 960 && minutes < 1080);
 }
 
-function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak, freeChat = false) {
+function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak, freeChat = false, modelId = DEFAULT_MODEL_ID) {
+  const family = modelFamily(modelId);
   if (freeChat && isFreeNow()) {
     return {
       peak, factor: 1, free: true, free_until: MODEL_PRICING.freeUntil,
       input_cost: 0, output_cost: 0, total: 0, charge_cents: 0, charge: "0.00",
-      title: "XRing AI 1.0 限时免费", description: "限免期间不扣费"
+      title: family + " 限时免费", description: "限免期间不扣费"
     };
   }
   const inputCost = inputChars * MODEL_PRICING.inputPerChar;
@@ -116,7 +143,7 @@ function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTo
     peak, factor: 1, free: false, free_until: MODEL_PRICING.freeUntil,
     input_cost: Number(inputCost.toFixed(6)), output_cost: Number(outputCost.toFixed(6)),
     total: Number(total.toFixed(6)), charge_cents: cents, charge: (cents / 100).toFixed(2),
-    title: "XRing AI 1.0",
+    title: family,
     description: `输入${inputChars}字符 输出 ${outputChars}字符`
   };
 }
@@ -291,26 +318,31 @@ function shouldInjectUsage(messages) {
   return /余额|消费|预算|花了|用了多少|用量|费用|账单|spent|budget|balance|billing|cost|usage|VTX/i.test(lastUserText(messages));
 }
 
-const XAI_IDENTITY = "你是 xring-ai1.0:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai1.0:0.8b，不是 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
+function xaiIdentity(modelId = DEFAULT_MODEL_ID) {
+  if (String(modelId).startsWith("xring-ai2.0")) {
+    return `你是 XRing AI 2.0（Beta，模型 ID：${modelId}），由 XRing 开发的编程教学与代码助手。你的名字是 XRing AI 2.0；不是 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。`;
+  }
+  return "你是 xring-ai1.0:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai1.0:0.8b，不是 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不知道的事情不要编造。";
+}
 
-function prepareMessages(messages, context) {
+function prepareMessages(messages, context, modelId = DEFAULT_MODEL_ID) {
   const list = Array.isArray(messages) ? messages : [];
   const hasSystem = list.some((message) => message && message.role === "system");
   const parts = [];
-  if (!hasSystem) parts.push(XAI_IDENTITY);
+  if (!hasSystem) parts.push(xaiIdentity(modelId));
   if (context) parts.push(context);
   if (!parts.length) return list;
   return [{ role: "system", content: parts.join("\n\n") }, ...list];
 }
 
-async function usageContext(env, account, freeChat = false) {
+async function usageContext(env, account, freeChat = false, modelId = DEFAULT_MODEL_ID) {
   if (!account || !account.login) return "";
   const now = Date.now();
   const monthStart = now - 30 * 86400000;
   const summary = await usageSummary(env, account.login, monthStart, now);
   const budget = await readBudget(env, account.login);
   const priceText = freeChat && isFreeNow() ? "AI 聊天限时免费中（至 2027-01-10 23:59 +08:00），常规开发 API 按输入 0.05 VTX/字符、输出 0.05 VTX/字符计费" : "输入 0.05 VTX/字符，输出 0.05 VTX/字符";
-  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前模型 xring-ai1.0:0.8b：${priceText}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
+  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前模型 ${modelId}（${modelLabel(modelId)}）：${priceText}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
 }
 
 async function handleUsage(request, env) {
@@ -387,10 +419,10 @@ async function handleApiKeyDelete(request, env, id) {
 
 async function upstreamChat(env, messages, options) {
   const tools = options.tools;
-  // 1) OpenAI-compatible upstream (e.g. the xring-ai1.0:0.8b Hugging Face Space running llama.cpp)
+  // 1) OpenAI-compatible upstream (local Ollama / llama.cpp through a tunnel)
   const baseUrl = env.UPSTREAM_BASE_URL || (env.DEEPSEEK_API_KEY ? "https://api.deepseek.com/v1" : env.OPENAI_API_KEY ? "https://api.openai.com/v1" : "");
   const apiKey = env.UPSTREAM_API_KEY || env.DEEPSEEK_API_KEY || env.OPENAI_API_KEY || "";
-  const model = env.UPSTREAM_MODEL || (env.DEEPSEEK_API_KEY ? "deepseek-chat" : env.OPENAI_API_KEY ? "gpt-4o-mini" : "");
+  const model = options.model || env.UPSTREAM_MODEL || (env.DEEPSEEK_API_KEY ? "deepseek-chat" : env.OPENAI_API_KEY ? "gpt-4o-mini" : "");
   if (baseUrl && apiKey && model) {
     try {
       const response = await fetch(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
@@ -403,7 +435,8 @@ async function upstreamChat(env, messages, options) {
       if (data && typeof data === "object") data.xai_backend = "upstream";
       return data;
     } catch (error) {
-      if (!env.AI) throw error;
+      // Never pass off the Workers AI Mistral fallback as XRing AI 2.0.
+      if (!env.AI || String(options.model || "").startsWith("xring-ai2.0")) throw error;
       console.error("XAI upstream failed, falling back to Workers AI: " + String(error && error.message || error).slice(0, 300));
     }
   }
@@ -523,6 +556,9 @@ function anthropicToOpenAI(body) {
 async function handleOpenAI(request, env) {
   const body = await request.json().catch(() => null);
   if (!body || !Array.isArray(body.messages)) return json({ error: { message: "messages is required", type: "bad_request" } }, 400);
+  const modelId = normalizeModel(body.model);
+  if (PENDING_MODEL_IDS.includes(modelId)) return json({ error: { message: `${modelId} 尚未发布（模型尚未训练）`, type: "model_not_available" } }, 400);
+  if (!MODEL_IDS.includes(modelId)) return json({ error: { message: `未知模型：${body.model}`, type: "model_not_found" } }, 404);
   const token = tokenFrom(request);
   if (!token) return json({ error: { message: "缺少 VTX Token：请使用 Authorization: Bearer <token>", type: "unauthorized" } }, 401);
   const account = await getAccount(token, env);
@@ -530,10 +566,10 @@ async function handleOpenAI(request, env) {
   const freeChat = isFreeChatRequest(request, token) && isFreeNow();
   const budgetHit = freeChat ? null : await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ error: { message: `已超过${budgetHit.period === "daily" ? "每日" : budgetHit.period === "weekly" ? "每周" : "每月"}预算（${budgetHit.limit} VTX），当前已消费 ${budgetHit.spent.toFixed(2)} VTX`, type: "budget_exceeded" } }, 402);
-  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account, freeChat) : "";
-  const sentMessages = prepareMessages(body.messages, context);
+  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account, freeChat, modelId) : "";
+  const sentMessages = prepareMessages(body.messages, context, modelId);
   const tools = Array.isArray(body.tools) && body.tools.length ? body.tools : (env.XAI_TOOLS_DEFAULT !== "false" ? TOOL_SPECS : []);
-  const options = { max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
+  const options = { model: modelId, max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
   let result;
   try {
     result = await openAiToolLoop(env, sentMessages, options);
@@ -542,13 +578,13 @@ async function handleOpenAI(request, env) {
   }
   const content = result.choices && result.choices[0] && result.choices[0].message ? (result.choices[0].message.content || "") : "";
   const usage = result.usage || {};
-  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak(), freeChat);
+  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak(), freeChat, modelId);
   let billingResult = null;
   try { billingResult = await bill(token, pricing, env); } catch (error) { billingResult = { error: String(error.message || error) }; }
   const billing = { ...pricing, billed: Boolean(billingResult && !billingResult.error && !billingResult.skipped), skipped: Boolean(billingResult && billingResult.skipped), error: billingResult && billingResult.error ? billingResult.error : undefined };
   if (!pricing.free && pricing.charge_cents > 0) {
     await appendUsage(env, account.login, {
-      at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
+      at: Date.now(), model: modelId, prompt_tokens: Number(usage.prompt_tokens) || 0,
       completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0,
       input_chars: messageChars(body.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
       peak: pricing.peak, period: pricing.period, billed: billing.billed
@@ -558,15 +594,15 @@ async function handleOpenAI(request, env) {
     const id = "chatcmpl-" + crypto.randomUUID();
     const created = Math.floor(Date.now() / 1000);
     const events = [
-      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model || MODEL_ID, choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }] })}\n\n`,
-      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model || MODEL_ID, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) } })}\n\n`,
+      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: modelId, choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }] })}\n\n`,
+      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: modelId, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) } })}\n\n`,
       `data: ${JSON.stringify({ id, object: "xai.billing", xai_billing: billing, xai_backend: result.xai_backend || "", xai_tool_events: result.xai_tool_events || [] })}\n\n`,
       "data: [DONE]\n\n"
     ].join("");
     return new Response(events, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
   }
   return json({
-    id: "chatcmpl-" + crypto.randomUUID(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: body.model || MODEL_ID,
+    id: "chatcmpl-" + crypto.randomUUID(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: modelId,
     choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
     usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) },
     xai_billing: billing,
@@ -578,31 +614,34 @@ async function handleOpenAI(request, env) {
 async function handleAnthropic(request, env) {
   const body = await request.json().catch(() => null);
   if (!body || !Array.isArray(body.messages)) return json({ type: "error", error: { type: "invalid_request_error", message: "messages is required" } }, 400);
+  const modelId = normalizeModel(body.model);
+  if (PENDING_MODEL_IDS.includes(modelId)) return json({ type: "error", error: { type: "invalid_request_error", message: `${modelId} 尚未发布（模型尚未训练）` } }, 400);
+  if (!MODEL_IDS.includes(modelId)) return json({ type: "error", error: { type: "invalid_request_error", message: `未知模型：${body.model}` } }, 404);
   const token = tokenFrom(request);
   if (!token) return json({ type: "error", error: { type: "authentication_error", message: "缺少 VTX Token" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ type: "error", error: { type: "authentication_error", message: "VTX Token 无效或已过期" } }, 401);
   const budgetHit = await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
-  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
+  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account, false, modelId) : "";
   const converted = anthropicToOpenAI(body);
   const inputChars = messageChars(converted.messages);
-  converted.messages = prepareMessages(converted.messages, context);
+  converted.messages = prepareMessages(converted.messages, context, modelId);
   if (!converted.tools.length && env.XAI_TOOLS_DEFAULT !== "false") converted.tools = TOOL_SPECS;
   let result;
   try {
-    result = await openAiToolLoop(env, converted.messages, { max_tokens: Number(body.max_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools: converted.tools });
+    result = await openAiToolLoop(env, converted.messages, { model: modelId, max_tokens: Number(body.max_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools: converted.tools });
   } catch (error) {
     return json({ type: "error", error: { type: "api_error", message: String(error.message || error) } }, 502);
   }
   const message = (result.choices && result.choices[0] && result.choices[0].message) || {};
   const content = message.content || "";
   const usage = result.usage || {};
-  const pricing = priceUsage(inputChars, String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak());
+  const pricing = priceUsage(inputChars, String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak(), false, modelId);
   let billing = null;
   try { billing = await bill(token, pricing, env); } catch (error) { billing = { error: String(error.message || error) }; }
   await appendUsage(env, account.login, {
-    at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
+    at: Date.now(), model: modelId, prompt_tokens: Number(usage.prompt_tokens) || 0,
     completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: 0,
     input_chars: inputChars, output_chars: String(content).length, cost_cents: pricing.charge_cents,
     peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error && !billing.skipped)
@@ -619,7 +658,7 @@ async function handleAnthropic(request, env) {
     blocks.push({ type: "text", text: content });
   }
   return json({
-    id: "msg_" + crypto.randomUUID().replace(/-/g, ""), type: "message", role: "assistant", model: body.model || MODEL_ID,
+    id: "msg_" + crypto.randomUUID().replace(/-/g, ""), type: "message", role: "assistant", model: modelId,
     content: blocks, stop_reason: message.tool_calls && message.tool_calls.length ? "tool_use" : "end_turn", stop_sequence: null,
     usage: { input_tokens: Number(usage.prompt_tokens) || 0, output_tokens: Number(usage.completion_tokens) || 0 },
     xai_billing: { ...pricing, billed: Boolean(billing && !billing.error && !billing.skipped), skipped: Boolean(billing && billing.skipped), error: billing && billing.error ? billing.error : undefined },
@@ -634,9 +673,9 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token, x-xai-channel", "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" } });
     if (url.pathname === "/index.html" || url.pathname === "/") return new Response(dashboardHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/install.ps1") return new Response(installPs, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" } });
-    if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true, backend: env.UPSTREAM_BASE_URL ? "upstream" : "workers-ai" });
+    if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: DEFAULT_MODEL_ID, family: "XRing AI 2.0", models: MODEL_IDS, ok: true, backend: env.UPSTREAM_BASE_URL ? "upstream" : "workers-ai" });
     if (url.pathname === "/api-docs" || url.pathname === "/api-docs/") return new Response(docsHtml, { headers: { "content-type": "text/html; charset=utf-8", "access-control-allow-origin": "*" } });
-    if (url.pathname === "/v1/models" && request.method === "GET") return json({ object: "list", data: [{ id: MODEL_ID, object: "model", owned_by: "xring", created: 0 }] });
+    if (url.pathname === "/v1/models" && request.method === "GET") return json({ object: "list", data: MODEL_IDS.map((id) => ({ id, object: "model", owned_by: "xring", created: 0 })) });
     if (url.pathname === "/api/me/usage" && request.method === "GET") return await handleUsage(request, env);
     if (url.pathname === "/api/me/budget") return await handleBudget(request, env);
     if (url.pathname === "/api/me/apikeys") return await handleApiKeys(request, env);

@@ -1,20 +1,41 @@
-# 云端真实模型：xring-ai1.0:0.8b
+# 云端真实模型：XRing AI 2.0（Beta）
 
-目标：让 `https://xai.caldson.us.ci/v1/` 真正运行本地训练并合并的 `xring-ai1.0:0.8b`
-（`Qwen/Qwen3.5-0.8B` + LoRA，Q8_0 GGUF），而不是 Workers AI 上的 Mistral-7B 代理模型。
+目标：让 `https://xai.caldson.us.ci/v1/` 真正运行本地训练并合并的 XRing AI 模型（Qwen3.5-0.8B + LoRA，Q8_0 GGUF），而不是 Workers AI 上的 Mistral 代理。
 
-## 当前状态（2026-12-23）
+## 当前状态（XRing AI 2.0，2026-12-23 晚）
 
-- `https://xai.caldson.us.ci/health` 返回 `"backend":"upstream"`。
-- `/v1/chat/completions`、`/v1/messages`、SSE 流式、内置 web 工具均已用 VTX Token 实测；
-  OpenAI 与 Anthropic 两种协议返回的模型身份都是 `xring-ai1.0:0.8b`。
-- 真实推理发生在**本机**的 `llama.cpp` server（`127.0.0.1:8080`，同一份 Q8_0 GGUF），
-  Cloudflare Worker 通过公网隧道转发请求并继续负责认证、VTX 计费、工具循环与 API 格式转换。
-- 当前 Worker 的 `UPSTREAM_BASE_URL` 是 **Worker secret**，指向一个临时隧道地址；
-  地址不进 Git。上游不可达时 Worker 自动回退到 Workers AI（`xai_backend` 字段会显示
-  `"workers-ai"`，便于识别）。
-- 因此：**本机关机 / 休眠 / 隧道退出时，云端会回退到 Workers AI，而不是返回 502**；
-  想要真正 7×24 不依赖本机，需要 HF PRO（Docker Space）或 VPS，见下文。
+- 云端默认模型为 `xring-ai2.0:0.5b`；同时提供 `xring-ai2.0:0.8b` 与 legacy `xring-ai1.0:0.8b`。`xring-ai2.0:1b` 没有权重，尚未发布。
+- 2.0 上游是**本机三个 llama.cpp server 实例**（`--jinja --reasoning off --reasoning-budget 0`，保留工具调用、关闭思考）：
+  - `127.0.0.1:8080` → `xring-ai1.0:0.8b`（`models/xring-ai-0.8b-q8_0.gguf`）
+  - `127.0.0.1:8081` → `xring-ai2.0:0.8b`（`models/xring2/xring-ai2.0-0.8b-q8_0.gguf`）
+  - `127.0.0.1:8082` → `xring-ai2.0:0.5b`（`models/xring2/xring-ai2.0-0.5b-q8_0.gguf`）
+- `127.0.0.1:18080` 是一个带 Bearer 校验的模型路由器（`.tools/ollama-auth-proxy.py`，gitignored），按请求的 `model` 把 `/v1/chat/completions` 分发给上面三个实例，并把 `UPSTREAM_API_KEY` 转发给 llama-server。
+- 公网入口是临时 tunnelmole 隧道（`npx -y tunnelmole 18080`）→ Worker secret `UPSTREAM_BASE_URL`（当前为 `https://<随机子域>.tunnelmole.net/v1`）。隧道重启后 URL 会变化，需要重新 `wrangler secret put UPSTREAM_BASE_URL`。
+- `xring-ai2.0` 请求在上游失败时返回 502，**不会**回退成 Workers AI（避免把 Mistral 冒充 2.0）；legacy 1.0 仍可回退。响应 `xai_backend` 显示 `upstream` / `workers-ai`。
+- Ollama registry 已发布非思考打包：`minecraftcaldson/xring-ai2.0:0.5b` / `:0.8b`（见 [OLLAMA.md](../OLLAMA.md)）；Ollama tags 不用于云端上游，因为去掉内嵌模板后不支持 OpenAI `tools`。
+- 本机/隧道必须在线；长期 7×24 仍需要 HF PRO Space 或 VPS。
+
+### 本机 2.0 启动（手工步骤，当前线上拓扑）
+
+```powershell
+# 0) 读取共享 key（Worker secret UPSTREAM_API_KEY 必须相同）
+$key = (Get-Content .tools\llama-api-key.txt -Raw).Trim()
+
+# 1) 三个 llama-server（示例端口 8080/8081/8082；命令同 cloud-model/start.ps1 的 Start-LlamaServer，
+#    分别把 -m/--alias 换成 1.0、2.0 0.8b、2.0 0.5b；都加 --jinja --reasoning off --reasoning-budget 0 --api-key $key）
+# 2) 启动带鉴权的路由器，再启动临时隧道：
+Start-Process .venv\Scripts\python.exe .tools\ollama-auth-proxy.py
+npx -y tunnelmole 18080
+# 3) 把隧道 URL + /v1 写入 Worker secret（注意不要带入 BOM）：
+cmd /c "echo https://<tunnel-host>/v1| wrangler secret put UPSTREAM_BASE_URL"
+# 4) 验证
+curl.exe https://xai.caldson.us.ci/v1/models
+curl.exe https://xai.caldson.us.ci/health
+```
+
+> 注意：`cloud-model/start.ps1` 仍是 1.0 的单实例桥接脚本（`xring.caldson.us.ci` 的旧方案）。2.0 当前使用上面的三实例 + 路由器方案；如需长期稳定，请把 DNS/命名隧道或 VPS 方案接上。
+
+## 1.0 单实例方案（legacy）
 
 ## 一键启动（本机开机时）
 

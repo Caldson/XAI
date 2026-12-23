@@ -134,7 +134,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
         </select>
       </label>
       <select class="model-select" id="providerSelect">
-        <option value="cloud">云端 xring-ai1.0:0.8b</option>
+        <option value="cloud">云端 XRing AI 2.0 (xring-ai2.0:0.5b)</option>
         <option value="local">本地 xring-ai1.0:0.8b</option>
         <option value="ollama">Ollama xring-ai1.0:0.8b</option>
         <option value="external">外部模型…</option>
@@ -651,7 +651,7 @@ function updateScrollButton() { const btn = $("scrollBottom"); if (btn) btn.clas
 function renderMessages() {
   const conv = current(); const area = $("messages");
   if (!conv || !conv.messages.length) {
-    area.innerHTML = '<div class="empty"><div class="mark">X</div><h1>有什么可以帮你？</h1><p>XAI Desktop · xring-ai1.0:0.8b。工具始终启用；支持引用文件、工作区、多会话和五种权限档位。</p><div class="suggest"><button data-q="用一句话介绍你自己"><b>认识 XAI</b><span>你好，介绍一下你自己</span></button><button data-q="帮我搜索一下今天 AI 领域的重要新闻"><b>联网搜索</b><span>工具始终启用，自动搜索网页</span></button><button data-q="列出当前工作区的文件，并总结这个项目"><b>查看工作区</b><span>先添加工作区，再让 XAI 阅读</span></button><button data-q="我想用 Python 写一个小工具，请给我一个简单的方案"><b>写代码</b><span>安全读写模式下改文件、运行命令</span></button></div></div>';
+    area.innerHTML = '<div class="empty"><div class="mark">X</div><h1>有什么可以帮你？</h1><p>XAI Desktop · 本地 xring-ai1.0:0.8b / 云端 XRing AI 2.0。工具始终启用；支持引用文件、工作区、多会话和五种权限档位。</p><div class="suggest"><button data-q="用一句话介绍你自己"><b>认识 XAI</b><span>你好，介绍一下你自己</span></button><button data-q="帮我搜索一下今天 AI 领域的重要新闻"><b>联网搜索</b><span>工具始终启用，自动搜索网页</span></button><button data-q="列出当前工作区的文件，并总结这个项目"><b>查看工作区</b><span>先添加工作区，再让 XAI 阅读</span></button><button data-q="我想用 Python 写一个小工具，请给我一个简单的方案"><b>写代码</b><span>安全读写模式下改文件、运行命令</span></button></div></div>';
     area.querySelectorAll("[data-q]").forEach((btn) => btn.onclick = () => { $("input").value = btn.dataset.q; $("input").focus(); });
     updateScrollButton();
     return;

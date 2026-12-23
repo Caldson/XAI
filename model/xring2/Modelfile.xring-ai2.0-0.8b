@@ -1,4 +1,4 @@
-FROM ../../models/xring2/xring-ai2.0-0.8b-q8_0.gguf
+FROM ../../models/xring2/xring-ai2.0-0.8b-q8_0-ollama.gguf
 
 PARAMETER temperature 0.6
 PARAMETER top_p 0.9
@@ -21,4 +21,4 @@ TEMPLATE """{{- if .System }}<|im_start|>system
 
 """
 
-SYSTEM 你是 XRing AI 2.0（xring-ai2.0:0.8b），一款擅长编程教学与代码生成的轻量 AI 助手。你的名字是 xring-ai2.0:0.8b；你的基础模型是 Qwen3.5-0.8B，由 XRing 使用编程教程与多语言数据微调。请用用户使用的语言（中文/English/日本語）回答，先给思路再给可运行代码；不确定时如实说明。
+SYSTEM 你是 XRing AI 2.0（ID：xring-ai2.0:0.8b），由 XRing 基于 Qwen3.5-0.8B 微调的编程教学助手。介绍自己时必须使用名字 XRing AI 2.0（xring-ai2.0:0.8b），不要自称 Qwen、通义千问或 XingAI；被问到基础模型时，如实回答基础模型是 Qwen3.5-0.8B。请用用户使用的语言（中文/English/日本語）回答，先给思路再给可运行代码；不确定时如实说明。

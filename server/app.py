@@ -34,6 +34,7 @@ from tools import ALLOWED_BY_MODE, APPROVAL_TOOLS, CLOUD_TOOL_SPECS, DEFAULT_WOR
 XAI_CLOUD = os.environ.get("XAI_CLOUD_URL", "https://xai.caldson.us.ci")
 VTX_API = os.environ.get("VTX_API", "https://xsmmc.caldson.us.ci/api")
 MODEL_ID = "xring-ai1.0:0.8b"
+CLOUD_MODEL_ID = "xring-ai2.0:0.5b"
 ENGINE = LocalEngine()
 PENDING: dict[str, dict] = {}
 WORKSPACE_FILE = BASE_DIR / "workspace" / ".xai_workspaces.json"
@@ -765,7 +766,7 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
 
 
 def ui_cloud_result(messages: list[dict], token: str, ctx: dict, max_tokens: int, temperature: float) -> dict:
-    cloud = call_cloud(messages, token, MODEL_ID, max_tokens, temperature, True)
+    cloud = call_cloud(messages, token, CLOUD_MODEL_ID, max_tokens, temperature, True)
     choice = (cloud.get("choices") or [{}])[0].get("message") or {}
     thinking = choice.get("reasoning_content") or choice.get("reasoning") or ""
     return {

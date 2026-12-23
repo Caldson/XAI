@@ -27,16 +27,36 @@ button,.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:
 button:hover,.btn:hover{border-color:#c9ced8;text-decoration:none}button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.primary:hover,.btn.primary:hover{background:#1d4ed8}button.danger{color:var(--red);border-color:#fecaca}button:disabled{opacity:.5;cursor:not-allowed}
 button.small{padding:5px 9px;font-size:12px;border-radius:8px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
-.grid{display:grid;gap:14px}.g5{grid-template-columns:repeat(5,1fr)}.g2{grid-template-columns:1.35fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.grid{display:grid;gap:14px}.grid>*{min-width:0}.g5{grid-template-columns:repeat(5,1fr)}.g2{grid-template-columns:1.35fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
 @media(max-width:900px){.g5{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.g3{grid-template-columns:1fr}}
 .stat{padding:16px 16px 14px}.stat .label{font-size:12px;color:var(--muted);margin-bottom:8px}.stat .value{font-size:24px;font-weight:750;letter-spacing:-.03em}.stat .sub{font-size:11px;color:var(--muted);margin-top:5px}
 .panel{padding:18px}.panel h2{font-size:15px;margin:0 0 4px}.panel .desc{color:var(--muted);font-size:12px;margin:0 0 14px}
 .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .seg{display:flex;background:#f1f3f6;border-radius:9px;padding:3px;gap:2px}.seg button{border:0;background:transparent;padding:5px 10px;font-size:12px;border-radius:7px}.seg button.on{background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.08);font-weight:650}
 input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--text);outline:none}input:focus,select:focus{border-color:#93b4fb;box-shadow:0 0 0 3px #2563eb14}
-.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}.table-wrap table{width:100%;border-collapse:collapse;font-size:12.5px}.table-wrap th{text-align:left;background:#fafbfc;color:var(--muted);font-weight:600;padding:9px 12px;white-space:nowrap}.table-wrap td{padding:9px 12px;border-top:1px solid #f0f1f4;white-space:nowrap}.table-wrap tr:hover td{background:#fafbff}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}.table-wrap table{width:100%;border-collapse:collapse;font-size:12.5px}.table-wrap th{text-align:left;background:#fafbfc;color:var(--muted);font-weight:600;padding:9px 12px;white-space:nowrap}.table-wrap td{padding:9px 12px;border-top:1px solid #f0f1f4;white-space:normal;overflow-wrap:anywhere;vertical-align:top}.table-wrap td:first-child{white-space:nowrap;overflow-wrap:normal}.table-wrap tr:hover td{background:#fafbff}
 .muted{color:var(--muted)}.empty{padding:36px 16px;text-align:center;color:var(--muted);font-size:13px}
-.bars{height:150px;display:flex;align-items:flex-end;gap:6px;padding:8px 4px 0}.bar{flex:1;min-width:6px;background:linear-gradient(180deg,#93b4fb,#2563eb);border-radius:5px 5px 2px 2px;min-height:2px;position:relative}.bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#111827;color:#fff;font-size:10px;padding:4px 6px;border-radius:5px;white-space:nowrap;z-index:5}
+.bars{height:150px;display:flex;align-items:flex-end;gap:6px;padding:8px 4px 0}
+.bar-col{flex:1;min-width:6px;height:100%;display:flex;align-items:flex-end;padding:0;border:0;background:transparent;border-radius:5px 5px 2px 2px;position:relative;cursor:pointer}
+.bar-col .bar{display:block;width:100%;min-height:2px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#93b4fb,#2563eb);transition:filter .12s,box-shadow .12s}
+.bar-col:hover .bar{filter:brightness(.93)}
+.bar-col.selected .bar{background:linear-gradient(180deg,#1d4ed8,#0f172a);box-shadow:0 0 0 2px rgba(37,99,235,.25)}
+.bar-col:focus-visible{outline:2px solid #93c4ff;outline-offset:2px}
+.bar-col:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#111827;color:#fff;font-size:10px;padding:4px 6px;border-radius:5px;white-space:nowrap;z-index:5;pointer-events:none}
+.bucket-detail{margin-top:10px;padding-top:10px;border-top:1px solid #f0f1f4}
+.bd-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:7px}
+.bd-when{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.bd-main{font-size:15px;font-weight:750;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.bd-sub{font-size:11px;color:var(--muted)}
+.bd-total{display:flex;align-items:baseline;gap:6px;font-size:13.5px;font-weight:700;color:#1d4ed8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bd-total-label{font-size:11px;font-weight:500;color:var(--muted)}
+.bd-models{border:1px solid #eef0f4;border-radius:9px;background:#fafbfc;overflow:hidden}
+.bd-row{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:6px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.bd-row+.bd-row{border-top:1px solid #eef0f4}
+.bd-model{font-family:Consolas,"Cascadia Code",monospace;font-size:11.5px;color:#334155;overflow-wrap:anywhere;min-width:0}
+.bd-cost{white-space:nowrap;color:#1e293b;font-weight:600}
+.bd-empty{font-size:12px;color:var(--muted);padding:6px 0 2px}
+.bd-idle{font-size:12px;color:var(--muted);padding:2px 0}
 .bar-labels{display:flex;justify-content:space-between;gap:6px;padding:6px 6px 0;color:var(--muted);font-size:11.5px;line-height:1.4}.bar-labels span{flex:0 0 auto;text-align:center;white-space:nowrap;overflow:visible}
 .budget-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}.budget-row label{width:42px;font-size:12px;color:var(--muted)}.budget-row .unit{font-size:12px;color:var(--muted);width:37px}
 .keyrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0f1f4}.keyrow:first-child{border-top:0}.keyrow .name{font-weight:600;font-size:13px}.keyrow .meta{font-size:11px;color:var(--muted);margin-top:2px}.keyrow code{background:#f4f5f7;border-radius:6px;padding:3px 6px;font-size:12px}
@@ -45,6 +65,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 .login{display:flex;gap:8px;align-items:center}.login input{width:130px;padding:7px 9px}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:80}#toast.on{opacity:1}
 @media(max-width:640px){.hero{flex-direction:column;align-items:flex-start}.login{flex-wrap:wrap}}
+@media(max-width:560px){.bars{gap:3px;padding:8px 0 0}.bar-col{min-width:3px}.bar-labels{padding:6px 0 0;font-size:10.5px}.install-box{white-space:pre-wrap;overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
@@ -61,7 +82,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 </header>
 <main class="wrap">
   <div class="hero">
-    <div><h1>XAI 控制台</h1><p>模型 <b>xring-ai1.0:0.8b</b> · 云端 Base URL <code>https://xai.caldson.us.ci/v1/</code></p></div>
+    <div><h1>XAI 控制台</h1><p>默认模型 <b>XRing AI 2.0 · xring-ai2.0:0.5b</b> · 可用 <code>xring-ai2.0:0.5b</code> / <code>xring-ai2.0:0.8b</code> · legacy <code>xring-ai1.0:0.8b</code> · 云端 Base URL <code>https://xai.caldson.us.ci/v1/</code></p></div>
     <div class="actions">
       <a class="btn" href="/api-docs/" target="_blank">查看 API 文档</a>
       <a class="btn primary" href="https://github.com/Caldson/XAI" target="_blank" rel="noopener">XAI Desktop / GitHub</a>
@@ -72,10 +93,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
     <div class="install-logo">⌁</div>
     <div class="install-main">
       <div class="install-title">一键安装 XAI Desktop（Windows，需要联网）</div>
-      <pre class="install-box">+==========================================================+
-|  运行脚本，一键安装。                                    |
-|  irm https://xai.caldson.us.ci/install.ps1 | iex         |
-+==========================================================+</pre>
+      <pre class="install-box" id="installCmd">irm https://xai.caldson.us.ci/install.ps1 | iex</pre>
     </div>
     <div class="install-side">
       <button class="small" id="copyInstall">复制安装命令</button>
@@ -113,6 +131,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
         </div>
         <div class="bars" id="bars"><div class="empty" style="width:100%">暂无消费数据</div></div>
         <div class="bar-labels" id="barLabels"></div>
+        <div class="bucket-detail" id="bucketDetail"><div class="bd-idle">点击柱子查看该时段的消费明细。</div></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:14px">
         <div class="card panel">
@@ -128,9 +147,10 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
           <p class="desc" style="margin-bottom:8px">文本输入 ✅ · 图像输入 ❌ · Anthropic Tools ✅</p>
           <div class="table-wrap"><table><tbody>
             <tr><td>云端 Base URL</td><td><code>https://xai.caldson.us.ci/v1/</code></td></tr>
+            <tr><td>模型</td><td><code>xring-ai2.0:0.5b</code>（默认）、<code>xring-ai2.0:0.8b</code>、legacy <code>xring-ai1.0:0.8b</code>；<code>xring-ai2.0:1b</code> 待发布</td></tr>
             <tr><td>OpenAI 接口</td><td><code>POST /v1/chat/completions</code></td></tr>
             <tr><td>Anthropic 接口</td><td><code>POST /v1/messages</code></td></tr>
-            <tr><td>计费</td><td>AI 聊天限免至 2027-01-10；常规开发 API 输入 0.05 VTX/字符、输出 0.05 VTX/字符</td></tr>
+            <tr><td>计费</td><td>AI 聊天限免至 2027-01-10；常规开发 API（XRing AI 2.0 与 legacy 1.0）输入 0.05 VTX/字符、输出 0.05 VTX/字符（按字符累计，向上取整到 0.01 VTX）</td></tr>
             <tr><td>本地 / 外部模型</td><td>免费</td></tr>
           </tbody></table></div>
         </div>
@@ -163,10 +183,22 @@ const API = "https://xai.caldson.us.ci";
 const TOKEN_KEY = "xai_vtx_token";
 let token = localStorage.getItem(TOKEN_KEY) || "";
 let range = "30d", records = [], summary = {}, budget = { daily: 0, weekly: 0, monthly: 0 };
+let chart = null, selectedBucket = null, usageSeq = 0;
 const $ = (id) => document.getElementById(id);
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("on"), 2600); }
 function fmt(n) { return Number(n || 0).toFixed(2); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function pad2(n) { return String(n).padStart(2, "0"); }
+function localDate(ms) { const d = new Date(ms); return d.getFullYear() + "/" + pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()); }
+function localClock(ms) { const d = new Date(ms); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+function recordCost(r) {
+  const cost = Number(r && r.cost);
+  const cents = Number(r && r.cost_cents);
+  const hasCents = r && r.cost_cents != null && Number.isFinite(cents);
+  if (Number.isFinite(cost) && cost > 0 && (!hasCents || Math.abs(cost * 100 - Math.round(cost * 100)) > 1e-6)) return cost;
+  if (hasCents) return cents / 100;
+  return Number.isFinite(cost) ? cost : 0;
+}
 function authHeaders() { return { Authorization: "Bearer " + token }; }
 async function api(path, options = {}) {
   const res = await fetch(API + path, { ...options, headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...authHeaders(), ...(options.headers || {}) } });
@@ -191,9 +223,16 @@ function renderAuth() {
   $("logoutBtn").onclick = logout;
 }
 async function loadUsage() {
+  const seq = ++usageSeq;
   const params = new URLSearchParams({ range });
-  if (range === "custom") { params.set("from", new Date($("fromInput").value).getTime()); params.set("to", new Date($("toInput").value).getTime()); }
+  if (range === "custom") {
+    const fromMs = new Date($("fromInput").value).getTime();
+    const toMs = new Date($("toInput").value).getTime();
+    params.set("from", Number.isFinite(fromMs) ? fromMs : Date.now() - 30 * 86400000);
+    params.set("to", Number.isFinite(toMs) ? toMs : Date.now());
+  }
   const data = await api("/api/me/usage?" + params.toString());
+  if (seq !== usageSeq) return;
   summary = data.summary || {}; records = data.records || []; budget = data.budget || budget;
   window._balance = data.balance || "0.00";
   window._account = { username: data.username || (window._account && window._account.username) || "VTX 用户" };
@@ -210,20 +249,93 @@ function renderUsage() {
   $("bDaily").value = budget.daily || 0; $("bWeekly").value = budget.weekly || 0; $("bMonthly").value = budget.monthly || 0;
   renderBars();
 }
-function renderBars() {
-  const bars = $("bars"), labels = $("barLabels");
-  if (!records.length) { bars.innerHTML = '<div class="empty" style="width:100%">暂无消费数据</div>'; labels.innerHTML = ""; return; }
+function buildChart() {
   const days = range === "24h" ? 24 : range === "7d" ? 7 : range === "1y" ? 12 : range === "custom" ? 14 : 30;
   const now = Date.now();
-  const buckets = new Array(days).fill(0); const labelsArr = new Array(days).fill("");
-  const span = range === "24h" ? 3600000 : range === "7d" ? 86400000 : range === "1y" ? 30 * 86400000 : range === "custom" ? Math.max(1, (new Date($("toInput").value) - new Date($("fromInput").value)) / days) : 86400000;
-  const end = range === "custom" && $("toInput").value ? new Date($("toInput").value).getTime() : now;
+  const fromMs = new Date($("fromInput").value).getTime();
+  const toMs = new Date($("toInput").value).getTime();
+  const custom = range === "custom";
+  const end = custom ? (Number.isFinite(toMs) ? toMs : now) : now;
+  const customFrom = Number.isFinite(fromMs) ? fromMs : now - 30 * 86400000;
+  const span = range === "24h" ? 3600000 : range === "7d" ? 86400000 : range === "1y" ? 30 * 86400000 : custom ? Math.max(1, (end - customFrom) / days) : 86400000;
+  const start = end - days * span;
+  const buckets = Array.from({ length: days }, (_, i) => ({ index: i, start: start + i * span, end: start + (i + 1) * span, cost: 0, models: new Map() }));
   for (const r of records) {
-    const at = Number(r.at || 0); const idx = Math.min(days - 1, Math.max(0, Math.floor((at - (end - days * span)) / span)));
-    buckets[idx] += Number(r.cost ?? (r.cost_cents || 0) / 100);
+    const at = Number(r.at || 0);
+    const idx = Math.min(days - 1, Math.max(0, Math.floor((at - start) / span)));
+    const bucket = buckets[idx];
+    const cost = recordCost(r);
+    bucket.cost += cost;
+    const model = String((r && r.model) || "未知模型");
+    bucket.models.set(model, (bucket.models.get(model) || 0) + cost);
   }
-  const max = Math.max(...buckets, 0.01);
-  bars.innerHTML = buckets.map((v, i) => '<div class="bar" style="height:' + Math.max(2, (v / max) * 100) + '%" data-tip="' + v.toFixed(3) + ' VTX"></div>').join("");
+  return { days, span, start, end, buckets };
+}
+function bucketTooltip(b) {
+  if (range === "24h") return pad2(new Date(b.end).getHours()) + "时 · " + b.cost.toFixed(3) + " VTX";
+  return localDate(b.end) + " · " + b.cost.toFixed(3) + " VTX";
+}
+function bucketHeading(b) {
+  if (range === "24h") return { main: pad2(new Date(b.end).getHours()), sub: localDate(b.end) + " · 本地时间" };
+  if (range === "1y") return { main: localDate(b.end), sub: "30 天区间 " + localDate(b.start) + " – " + localDate(b.end) };
+  if (range === "custom") {
+    const sub = b.end - b.start > 86400000
+      ? localDate(b.start) + " – " + localDate(b.end)
+      : localDate(b.start) + " " + localClock(b.start) + " – " + localDate(b.end) + " " + localClock(b.end);
+    return { main: localDate(b.end), sub };
+  }
+  return { main: localDate(b.end), sub: "" };
+}
+function renderBucketDetail() {
+  const box = $("bucketDetail");
+  if (!box) return;
+  if (!chart || selectedBucket == null || !chart.buckets[selectedBucket]) {
+    box.innerHTML = '<div class="bd-idle">点击柱子查看该时段的消费明细。</div>';
+    return;
+  }
+  const b = chart.buckets[selectedBucket];
+  const heading = bucketHeading(b);
+  const entries = Array.from(b.models.entries())
+    .map(([model, cost]) => ({ model, cost }))
+    .sort((a, b2) => b2.cost - a.cost || a.model.localeCompare(b2.model));
+  const total = entries.reduce((sum, entry) => sum + entry.cost, 0);
+  const rows = entries.length
+    ? '<div class="bd-models">' + entries.map((entry) => '<div class="bd-row"><span class="bd-model">' + esc(entry.model) + '</span><span class="bd-cost">' + entry.cost.toFixed(3) + ' VTX</span></div>').join("") + '</div>'
+    : '<div class="bd-empty">该时段暂无付费 API 调用</div>';
+  box.innerHTML = '<div class="bd-head"><div class="bd-when"><span class="bd-main">' + esc(heading.main) + '</span>' + (heading.sub ? '<span class="bd-sub">' + esc(heading.sub) + '</span>' : "") + '</div><div class="bd-total"><span class="bd-total-label">合计</span><span>' + total.toFixed(3) + ' VTX</span></div></div>' + rows;
+}
+function renderBars() {
+  const bars = $("bars"), labels = $("barLabels");
+  if (!records.length) {
+    chart = null; selectedBucket = null;
+    bars.innerHTML = '<div class="empty" style="width:100%">暂无消费数据</div>';
+    labels.innerHTML = "";
+    renderBucketDetail();
+    return;
+  }
+  chart = buildChart();
+  if (selectedBucket == null || selectedBucket < 0 || selectedBucket >= chart.days) {
+    selectedBucket = null;
+    for (let i = chart.buckets.length - 1; i >= 0; i--) { if (chart.buckets[i].cost > 0) { selectedBucket = i; break; } }
+  }
+  const days = chart.days, end = chart.end, span = chart.span;
+  const max = Math.max(...chart.buckets.map((b) => b.cost), 0.01);
+  bars.innerHTML = chart.buckets.map((b, i) => {
+    const tip = bucketTooltip(b);
+    return '<button type="button" class="bar-col' + (i === selectedBucket ? " selected" : "") + '" data-index="' + i + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip + "，点击查看明细") + '" aria-pressed="' + (i === selectedBucket) + '"><span class="bar" style="height:' + Math.max(2, (b.cost / max) * 100) + '%"></span></button>';
+  }).join("");
+  bars.querySelectorAll(".bar-col").forEach((btn) => {
+    btn.onclick = () => {
+      const i = Number(btn.dataset.index);
+      selectedBucket = selectedBucket === i ? null : i;
+      bars.querySelectorAll(".bar-col").forEach((el, idx) => {
+        const on = idx === selectedBucket;
+        el.classList.toggle("selected", on);
+        el.setAttribute("aria-pressed", String(on));
+      });
+      renderBucketDetail();
+    };
+  });
   labels.innerHTML = (() => {
     const indices = [];
     if (range === "24h") indices.push(0, 4, 8, 12, 16, 20, 23);
@@ -238,6 +350,7 @@ function renderBars() {
       return "<span>" + (d.getMonth() + 1) + "/" + String(d.getDate()).padStart(2, "0") + "</span>";
     }).join("");
   })();
+  renderBucketDetail();
 }
 async function loadKeys() {
   const data = await api("/api/me/apikeys");
@@ -277,18 +390,19 @@ async function boot() {
   }
 }
 $("loginBtn").onclick = async () => { try { await login($("loginName").value.trim(), $("loginPass").value); } catch (e) { toast(e.message); } };
-$("copyInstall").onclick = () => { const cmd = "irm https://xai.caldson.us.ci/install.ps1 | iex"; navigator.clipboard.writeText(cmd).then(() => toast("安装命令已复制"), () => toast("复制失败，请手动选择")); };
+$("copyInstall").onclick = () => { const cmd = ($("installCmd").textContent || "").trim(); navigator.clipboard.writeText(cmd).then(() => toast("安装命令已复制"), () => toast("复制失败，请手动选择")); };
 $("modalLoginBtn").onclick = async () => { $("loginError").style.display = "none"; try { await login($("modalName").value.trim(), $("modalPass").value); $("loginModal").classList.remove("on"); } catch (e) { $("loginError").textContent = e.message; $("loginError").style.display = "block"; } };
 $("loginCancel").onclick = () => $("loginModal").classList.remove("on");
 $("loginPass").onkeydown = (e) => { if (e.key === "Enter") $("loginBtn").click(); };
 $("modalPass").onkeydown = (e) => { if (e.key === "Enter") $("modalLoginBtn").click(); };
 $("refreshBtn").onclick = () => { loadUsage().then(() => toast("已刷新")).catch((e) => toast(e.message)); };
-$("createKey").onclick = createKey; $("saveBudget").onclick = saveBudget; $("applyRange").onclick = () => loadUsage().catch((e) => toast(e.message));
+$("createKey").onclick = createKey; $("saveBudget").onclick = saveBudget;
+$("applyRange").onclick = () => { selectedBucket = null; loadUsage().catch((e) => toast(e.message)); };
 $("rangeSeg").querySelectorAll("button").forEach((btn) => btn.onclick = () => {
   range = btn.dataset.range; $("rangeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
   $("customRange").style.display = range === "custom" ? "inline-flex" : "none";
   if (range === "custom" && !$("fromInput").value) { const now = new Date(); const from = new Date(now.getTime() - 7 * 86400000); $("toInput").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16); $("fromInput").value = new Date(from.getTime() - from.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
-  if (range !== "custom") loadUsage().catch((e) => toast(e.message));
+  if (range !== "custom") { selectedBucket = null; loadUsage().catch((e) => toast(e.message)); }
 });
 boot();
 </script>
