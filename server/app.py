@@ -134,7 +134,7 @@ def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, te
     if tools:
         payload["tools"] = CLOUD_TOOL_SPECS
         payload["tool_choice"] = "auto"
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "X-XAI-Channel": "chat"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     status, body = simple_web_fetch(XAI_CLOUD.rstrip("/") + "/v1/chat/completions", headers, json.dumps(payload).encode("utf-8"), "POST")

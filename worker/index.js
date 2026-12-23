@@ -100,8 +100,8 @@ function isPeak(date = new Date()) {
   return (minutes >= 540 && minutes < 780) || (minutes >= 960 && minutes < 1080);
 }
 
-function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak) {
-  if (isFreeNow()) {
+function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak, freeChat = false) {
+  if (freeChat && isFreeNow()) {
     return {
       peak, factor: 1, free: true, free_until: MODEL_PRICING.freeUntil,
       input_cost: 0, output_cost: 0, total: 0, charge_cents: 0, charge: "0.00",
@@ -136,6 +136,32 @@ function tokenFrom(request) {
   return (request.headers.get("x-api-key") || "").trim();
 }
 
+/* API Keys are the developer-API channel and are always billed. Chat clients
+   (Vitual XRing chat / XAI Desktop cloud) identify themselves with the chat
+   channel header and use a VTX session token, which is the only combination
+   that gets the limited-time chat free tier. */
+function isApiKeyToken(token) {
+  if (!token) return false;
+  if (/^xai_/i.test(token)) return true;
+  try {
+    const part = String(token).split(".")[1];
+    if (!part) return false;
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64 + "=".repeat((4 - base64.length % 4) % 4)));
+    return Boolean(payload && payload.kind === "xai_key");
+  } catch (error) {
+    return false;
+  }
+}
+
+function isChatChannel(request) {
+  return String(request.headers.get("x-xai-channel") || "").toLowerCase() === "chat";
+}
+
+function isFreeChatRequest(request, token) {
+  return isChatChannel(request) && !isApiKeyToken(token);
+}
+
 async function vtxFetch(env, path, init = {}) {
   const url = "https://xsmmc.caldson.us.ci" + path;
   if (env && env.VTX) return await env.VTX.fetch(new Request(url, init));
@@ -157,7 +183,7 @@ function budgetKey(login) { return "budget:" + login; }
 async function readUsage(env, login) {
   if (!env.XAI_USAGE) return [];
   const stored = await env.XAI_USAGE.get(usageKey(login), "json");
-  return Array.isArray(stored) ? stored : [];
+  return Array.isArray(stored) ? stored.filter((record) => record && Number(record.cost_cents) > 0) : [];
 }
 
 async function appendUsage(env, login, record) {
@@ -277,13 +303,14 @@ function prepareMessages(messages, context) {
   return [{ role: "system", content: parts.join("\n\n") }, ...list];
 }
 
-async function usageContext(env, account) {
+async function usageContext(env, account, freeChat = false) {
   if (!account || !account.login) return "";
   const now = Date.now();
   const monthStart = now - 30 * 86400000;
   const summary = await usageSummary(env, account.login, monthStart, now);
   const budget = await readBudget(env, account.login);
-  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前模型 xring-ai1.0:0.8b：${isFreeNow() ? "限时免费中（至 2027-01-10 23:59 +08:00）" : "输入 0.05 VTX/字符，输出 0.05 VTX/字符"}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
+  const priceText = freeChat && isFreeNow() ? "AI 聊天限时免费中（至 2027-01-10 23:59 +08:00），常规开发 API 按输入 0.05 VTX/字符、输出 0.05 VTX/字符计费" : "输入 0.05 VTX/字符，输出 0.05 VTX/字符";
+  return `[XAI 计费上下文] 当前 VTX 余额：${account.money || "0.00"} VTX；今日已消费：${summary.today_cost.toFixed(2)} VTX；近 30 天已消费：${summary.total_cost.toFixed(2)} VTX；所有累计消费：${summary.all_time_cost.toFixed(2)} VTX；预算：每日 ${budget.daily || 0} VTX / 每周 ${budget.weekly || 0} VTX / 每月 ${budget.monthly || 0} VTX；当前模型 xring-ai1.0:0.8b：${priceText}。请结合这些信息回答用户关于余额、消费和预算的问题。`;
 }
 
 async function handleUsage(request, env) {
@@ -339,6 +366,15 @@ async function handleApiKeys(request, env) {
   const auth = { authorization: "Bearer " + token };
   const response = await vtxFetch(env, "/api/me/apikeys", { method: request.method, headers: { ...auth, "content-type": "application/json" }, body: request.method === "POST" ? await request.text() : undefined });
   const text = await response.text();
+  if (request.method === "GET" && response.ok) {
+    try {
+      const data = JSON.parse(text);
+      if (data && Array.isArray(data.keys)) {
+        data.keys = data.keys.filter((key) => key && !key.revoked);
+        return json(data, response.status);
+      }
+    } catch (error) {}
+  }
   return new Response(text, { status: response.status, headers: JSON_HEADERS });
 }
 
@@ -491,9 +527,10 @@ async function handleOpenAI(request, env) {
   if (!token) return json({ error: { message: "缺少 VTX Token：请使用 Authorization: Bearer <token>", type: "unauthorized" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ error: { message: "VTX Token 无效或已过期", type: "unauthorized" } }, 401);
-  const budgetHit = isFreeNow() ? null : await checkBudget(env, account.login, 1);
+  const freeChat = isFreeChatRequest(request, token) && isFreeNow();
+  const budgetHit = freeChat ? null : await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ error: { message: `已超过${budgetHit.period === "daily" ? "每日" : budgetHit.period === "weekly" ? "每周" : "每月"}预算（${budgetHit.limit} VTX），当前已消费 ${budgetHit.spent.toFixed(2)} VTX`, type: "budget_exceeded" } }, 402);
-  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
+  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account, freeChat) : "";
   const sentMessages = prepareMessages(body.messages, context);
   const tools = Array.isArray(body.tools) && body.tools.length ? body.tools : (env.XAI_TOOLS_DEFAULT !== "false" ? TOOL_SPECS : []);
   const options = { max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
@@ -505,16 +542,18 @@ async function handleOpenAI(request, env) {
   }
   const content = result.choices && result.choices[0] && result.choices[0].message ? (result.choices[0].message.content || "") : "";
   const usage = result.usage || {};
-  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak());
+  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak(), freeChat);
   let billingResult = null;
   try { billingResult = await bill(token, pricing, env); } catch (error) { billingResult = { error: String(error.message || error) }; }
   const billing = { ...pricing, billed: Boolean(billingResult && !billingResult.error && !billingResult.skipped), skipped: Boolean(billingResult && billingResult.skipped), error: billingResult && billingResult.error ? billingResult.error : undefined };
-  await appendUsage(env, account.login, {
-    at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
-    completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0,
-    input_chars: messageChars(body.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
-    peak: pricing.peak, period: pricing.period, billed: billing.billed
-  });
+  if (!pricing.free && pricing.charge_cents > 0) {
+    await appendUsage(env, account.login, {
+      at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
+      completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0,
+      input_chars: messageChars(body.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
+      peak: pricing.peak, period: pricing.period, billed: billing.billed
+    });
+  }
   if (body.stream) {
     const id = "chatcmpl-" + crypto.randomUUID();
     const created = Math.floor(Date.now() / 1000);
@@ -543,7 +582,7 @@ async function handleAnthropic(request, env) {
   if (!token) return json({ type: "error", error: { type: "authentication_error", message: "缺少 VTX Token" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ type: "error", error: { type: "authentication_error", message: "VTX Token 无效或已过期" } }, 401);
-  const budgetHit = isFreeNow() ? null : await checkBudget(env, account.login, 1);
+  const budgetHit = await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
   const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
   const converted = anthropicToOpenAI(body);
@@ -591,7 +630,7 @@ async function handleAnthropic(request, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token", "access-control-allow-methods": "GET, POST, OPTIONS" } });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token, x-xai-channel", "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" } });
     if (url.pathname === "/index.html" || url.pathname === "/") return new Response(dashboardHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/install.ps1") return new Response(installPs, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" } });
     if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true, backend: env.UPSTREAM_BASE_URL ? "upstream" : "workers-ai" });

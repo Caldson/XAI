@@ -17,7 +17,7 @@ Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>
 
 也可以使用 `x-api-key: <VTX_TOKEN 或 xai_... API Key>`。本地 API 不需要认证。
 
-API Key 创建后只完整显示一次，请不要提交到公开仓库；可在 <https://xai.caldson.us.ci/index.html> 创建、查看和撤销。API Key 与 VTX 账户绑定，调用仍从该账户余额扣费。
+API Key 创建后只完整显示一次，请不要提交到公开仓库；可在 <https://xai.caldson.us.ci/index.html> 创建、查看和删除，删除后立即失效且无法恢复。API Key 与 VTX 账户绑定，调用从该账户余额扣费，且不享受 AI 聊天限免。
 
 ## 控制台与用量/预算
 
@@ -26,9 +26,9 @@ API Key 创建后只完整显示一次，请不要提交到公开仓库；可在
 
 控制台使用 VTX 登录，支持：
 
-- 消费记录：24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义
+- API 消费趋势图：24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义；仅统计付费 API 调用，AI 聊天限免记录不计入
 - Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额
-- 创建 / 撤销 API Key
+- 创建 / 删除 API Key
 - 设置每日 / 每周 / 每月预算（0 表示不限制）
 - 查看 API 文档
 
@@ -38,7 +38,7 @@ API Key 创建后只完整显示一次，请不要提交到公开仓库；可在
 GET /api/me/usage?range=30d&from=<ms>&to=<ms>
 ```
 
-`range` 支持 `24h`、`7d`、`30d`、`1y`、`custom`。返回 `summary`（`total_cost`、`today_cost`、`all_time_cost`、`total_tokens` 等）、`records`、`budget`、`balance`、`username`。
+`range` 支持 `24h`、`7d`、`30d`、`1y`、`custom`。返回 `summary`（`total_cost`、`today_cost`、`all_time_cost`、`total_tokens` 等）、`records`、`budget`、`balance`、`username`。`records` 只包含付费 API 调用（`cost_cents > 0`）；AI 聊天限免调用不计入消费记录。
 
 预算接口：
 
@@ -142,23 +142,23 @@ XAI Desktop 支持引用本地文件、添加工作区文件夹、多会话与�
 | 图像输入 | 不支持 |
 | Anthropic Tools | 支持 |
 
-## 计费（仅云端 API）
+## 计费（AI 聊天 vs 开发 API）
 
 当前模型 `xring-ai1.0:0.8b`：
 
-- 限时免费：**2027-01-10 23:59:59（Asia/Shanghai）前免费**，不扣 VTX。
-- 限免结束后：输入 **0.05 VTX / 字符**，输出 **0.05 VTX / 字符**。
+- **AI 聊天限免**：Vitual XRing AI 聊天页面和 XAI Desktop 云端聊天（使用 VTX 登录 Token）在 **2027-01-10 23:59:59（Asia/Shanghai）前免费**，不扣 VTX。
+- **开发 API 付费**：通过 API Key 的调用，以及不带聊天渠道标记的普通 `/v1` 调用，按输入 **0.05 VTX / 字符**、输出 **0.05 VTX / 字符**计费；API Key 调用始终付费，不因限免期免费。
 - 不区分峰谷价格；按发送的消息字符数与模型回复字符数计费，向上取整到 0.01 VTX。
 
 响应中的 `xai_billing` 会包含：
 
-- `free`（是否处于限免期）、`free_until`（限免截止时间）
-- `charge_cents` / `charge`（本次实际扣费；限免期间为 0）
+- `free`（本次是否按 AI 聊天限免）、`free_until`（AI 聊天限免截止时间）
+- `charge_cents` / `charge`（本次实际扣费；AI 聊天限免期间为 0）
 - `title` / `description`（扣款记录标题与描述）
 
-限免期间扣款记录标题为 `XRing AI 1.0 限时免费`，描述为 `限免期间不扣费`；限免结束后标题为 `XRing AI 1.0`，描述为 `输入N字符 输出 M字符`。
+AI 聊天限免期间扣款记录标题为 `XRing AI 1.0 限时免费`，描述为 `限免期间不扣费`；常规开发 API 和限免结束后的标题为 `XRing AI 1.0`，描述为 `输入N字符 输出 M字符`。
 
-本地 XAI Desktop 使用本地 `xring-ai1.0:0.8b` 或外部模型免费；云端 API 才扣 VTX。
+本地 XAI Desktop 使用本地 `xring-ai1.0:0.8b` 或外部模型免费；云端聊天与开发 API 按上述规则计费。
 
 ## 错误
 

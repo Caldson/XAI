@@ -37,7 +37,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}.table-wrap table{width:100%;border-collapse:collapse;font-size:12.5px}.table-wrap th{text-align:left;background:#fafbfc;color:var(--muted);font-weight:600;padding:9px 12px;white-space:nowrap}.table-wrap td{padding:9px 12px;border-top:1px solid #f0f1f4;white-space:nowrap}.table-wrap tr:hover td{background:#fafbff}
 .muted{color:var(--muted)}.empty{padding:36px 16px;text-align:center;color:var(--muted);font-size:13px}
 .bars{height:150px;display:flex;align-items:flex-end;gap:6px;padding:8px 4px 0}.bar{flex:1;min-width:6px;background:linear-gradient(180deg,#93b4fb,#2563eb);border-radius:5px 5px 2px 2px;min-height:2px;position:relative}.bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#111827;color:#fff;font-size:10px;padding:4px 6px;border-radius:5px;white-space:nowrap;z-index:5}
-.bar-labels{display:flex;gap:6px;padding:4px 4px 0;color:var(--muted);font-size:10px}.bar-labels span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.bar-labels{display:flex;justify-content:space-between;gap:6px;padding:6px 6px 0;color:var(--muted);font-size:11.5px;line-height:1.4}.bar-labels span{flex:0 0 auto;text-align:center;white-space:nowrap;overflow:visible}
 .budget-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}.budget-row label{width:42px;font-size:12px;color:var(--muted)}.budget-row .unit{font-size:12px;color:var(--muted);width:37px}
 .keyrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0f1f4}.keyrow:first-child{border-top:0}.keyrow .name{font-weight:600;font-size:13px}.keyrow .meta{font-size:11px;color:var(--muted);margin-top:2px}.keyrow code{background:#f4f5f7;border-radius:6px;padding:3px 6px;font-size:12px}
 .alert{padding:10px 12px;border-radius:10px;font-size:12.5px;margin:10px 0;border:1px solid #fde68a;background:#fffbeb;color:#92400e}.alert.green{border-color:#bbf7d0;background:#f0fdf4;color:#166534}.alert.red{border-color:#fecaca;background:#fef2f2;color:#991b1b}
@@ -102,8 +102,8 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 
     <section id="overview" class="grid g2" style="margin-bottom:14px">
       <div class="card panel">
-        <h2>API 消费记录</h2>
-        <p class="desc">按调用时间统计；金额从 VTX 扣除，单位 VTX。</p>
+        <h2>API 消费趋势</h2>
+        <p class="desc">仅统计付费的常规开发 API 调用；AI 聊天限免期间不扣费，也不计入本图表。金额从 VTX 扣除，单位 VTX。</p>
         <div class="toolbar">
           <div class="seg" id="rangeSeg">
             <button data-range="24h">24 小时</button><button data-range="7d">1 周</button><button data-range="30d" class="on">1 月</button><button data-range="1y">1 年</button><button data-range="custom">自定义</button>
@@ -113,13 +113,11 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
         </div>
         <div class="bars" id="bars"><div class="empty" style="width:100%">暂无消费数据</div></div>
         <div class="bar-labels" id="barLabels"></div>
-        <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>时间（Asia/Shanghai）</th><th>模型</th><th>输入 Tok</th><th>输出 Tok</th><th>费用</th><th>时段</th></tr></thead><tbody id="records"></tbody></table></div>
-        <div id="recordEmpty" class="empty" style="display:none">这个时间范围内还没有 XAI 调用记录。</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:14px">
         <div class="card panel">
           <h2>消费预算</h2>
-          <p class="desc">预算仅作用于 xai.caldson.us.ci/v1/ 云端调用；本地和外部模型免费。设为 0 表示不限制。</p>
+          <p class="desc">预算仅作用于付费的云端 API 调用；AI 聊天限免期间不扣费、不计预算；本地和外部模型免费。设为 0 表示不限制。</p>
           <div class="budget-row"><label>每日</label><input type="number" min="0" step="0.01" id="bDaily"><span class="unit">VTX</span><span class="muted" id="bDailySpent"></span></div>
           <div class="budget-row"><label>每周</label><input type="number" min="0" step="0.01" id="bWeekly"><span class="unit">VTX</span><span class="muted" id="bWeeklySpent"></span></div>
           <div class="budget-row"><label>每月</label><input type="number" min="0" step="0.01" id="bMonthly"><span class="unit">VTX</span><span class="muted" id="bMonthlySpent"></span></div>
@@ -132,7 +130,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
             <tr><td>云端 Base URL</td><td><code>https://xai.caldson.us.ci/v1/</code></td></tr>
             <tr><td>OpenAI 接口</td><td><code>POST /v1/chat/completions</code></td></tr>
             <tr><td>Anthropic 接口</td><td><code>POST /v1/messages</code></td></tr>
-            <tr><td>计费</td><td>2027-01-10 前限时免费；之后输入 0.05 VTX/字符、输出 0.05 VTX/字符</td></tr>
+            <tr><td>计费</td><td>AI 聊天限免至 2027-01-10；常规开发 API 输入 0.05 VTX/字符、输出 0.05 VTX/字符</td></tr>
             <tr><td>本地 / 外部模型</td><td>免费</td></tr>
           </tbody></table></div>
         </div>
@@ -141,7 +139,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 
     <section id="apikeys" class="card panel">
       <h2>API Keys</h2>
-      <p class="desc">使用 API Key 调用 <code>https://xai.caldson.us.ci/v1/</code>：<code>Authorization: Bearer xai_...</code>。Key 只在创建时完整显示一次。</p>
+      <p class="desc">使用 API Key 调用 <code>https://xai.caldson.us.ci/v1/</code>：<code>Authorization: Bearer xai_...</code>。Key 只在创建时完整显示一次；删除后立即失效且无法恢复，常规 API 调用按字符计费。</p>
       <div class="toolbar"><input id="keyName" placeholder="Key 名称，例如 XAI Desktop" style="width:240px"><button class="primary" id="createKey">创建 API Key</button><span class="muted" id="keyHint"></span></div>
       <div id="newKey" class="alert green" style="display:none"></div>
       <div id="keyList"></div>
@@ -210,11 +208,6 @@ function renderUsage() {
   $("sTokens").textContent = Number(summary.total_tokens || 0).toLocaleString();
   $("sRangeLabel").textContent = range === "24h" ? "近 24 小时" : range === "7d" ? "近 1 周" : range === "1y" ? "近 1 年" : range === "custom" ? "自定义范围" : "近 1 个月";
   $("bDaily").value = budget.daily || 0; $("bWeekly").value = budget.weekly || 0; $("bMonthly").value = budget.monthly || 0;
-  const body = $("records"); body.innerHTML = "";
-  for (const r of records) {
-    body.insertAdjacentHTML("beforeend", "<tr><td>" + esc(r.time || "") + "</td><td>" + esc(r.model || "xring-ai1.0:0.8b") + "</td><td>" + Number(r.prompt_tokens || 0).toLocaleString() + "</td><td>" + Number(r.completion_tokens || 0).toLocaleString() + "</td><td>" + fmt(r.cost ?? (r.cost_cents || 0) / 100) + " VTX</td><td>" + (r.peak ? "峰 ×2" : "谷 ×1") + "</td></tr>");
-  }
-  $("recordEmpty").style.display = records.length ? "none" : "block";
   renderBars();
 }
 function renderBars() {
@@ -231,21 +224,30 @@ function renderBars() {
   }
   const max = Math.max(...buckets, 0.01);
   bars.innerHTML = buckets.map((v, i) => '<div class="bar" style="height:' + Math.max(2, (v / max) * 100) + '%" data-tip="' + v.toFixed(3) + ' VTX"></div>').join("");
-  labels.innerHTML = buckets.map((_, i) => {
-    if (range === "24h") return "<span>" + String(end - (days - i) * span).slice(0, 0) + (new Date(end - (days - 1 - i) * span).getHours() + "时") + "</span>";
-    if (range === "1y") return "<span>" + (i % 2 === 0 ? (i + 1) + "月" : "") + "</span>";
-    const d = new Date(end - (days - 1 - i) * span);
-    return "<span>" + (i % (days > 14 ? 5 : 1) === 0 ? (d.getMonth() + 1) + "/" + d.getDate() : "") + "</span>";
-  }).join("");
+  labels.innerHTML = (() => {
+    const indices = [];
+    if (range === "24h") indices.push(0, 4, 8, 12, 16, 20, 23);
+    else if (range === "7d") { for (let i = 0; i < days; i++) indices.push(i); }
+    else if (range === "1y") indices.push(0, 2, 4, 6, 8, 11);
+    else if (range === "custom") { for (let i = 0; i < days; i += 2) indices.push(i); if (indices[indices.length - 1] !== days - 1) indices.push(days - 1); }
+    else { for (let i = 0; i < days; i += 6) indices.push(i); if (indices[indices.length - 1] !== days - 1) indices.push(days - 1); }
+    return indices.map((i) => {
+      if (range === "24h") return "<span>" + new Date(end - (days - 1 - i) * span).getHours() + "时</span>";
+      if (range === "1y") return "<span>" + (i + 1) + "月</span>";
+      const d = new Date(end - (days - 1 - i) * span);
+      return "<span>" + (d.getMonth() + 1) + "/" + String(d.getDate()).padStart(2, "0") + "</span>";
+    }).join("");
+  })();
 }
 async function loadKeys() {
   const data = await api("/api/me/apikeys");
   const box = $("keyList");
-  if (!data.keys || !data.keys.length) { box.innerHTML = '<div class="empty">还没有 API Key。创建一个即可在 XAI Desktop 或第三方客户端调用云端模型。</div>'; return; }
-  box.innerHTML = data.keys.map((k) => '<div class="keyrow"><div style="flex:1"><div class="name">' + esc(k.name || "API Key") + (k.revoked ? ' <span class="muted">（已撤销）</span>' : "") + '</div><div class="meta"><code>' + esc(k.prefix || "") + '…</code> · 创建于 ' + new Date(k.createdAt || 0).toLocaleString() + '</div></div>' + (k.revoked ? "" : '<button class="small danger" data-revoke="' + esc(k.id) + '">撤销</button>') + '</div>').join("");
-  box.querySelectorAll("[data-revoke]").forEach((btn) => btn.onclick = async () => {
-    if (!confirm("确定撤销这个 API Key？使用它的客户端会立即失效。")) return;
-    try { await api("/api/me/apikeys/" + encodeURIComponent(btn.dataset.revoke), { method: "DELETE" }); toast("已撤销"); loadKeys(); } catch (e) { toast(e.message); }
+  const keys = (Array.isArray(data.keys) ? data.keys : []).filter((k) => k && !k.revoked);
+  if (!keys.length) { box.innerHTML = '<div class="empty">还没有 API Key。创建一个即可在 XAI Desktop 或第三方客户端调用云端模型。</div>'; return; }
+  box.innerHTML = keys.map((k) => '<div class="keyrow"><div style="flex:1"><div class="name">' + esc(k.name || "API Key") + '</div><div class="meta"><code>' + esc(k.prefix || "") + '…</code> · 创建于 ' + new Date(k.createdAt || 0).toLocaleString() + '</div></div><button class="small danger" data-delete="' + esc(k.id) + '">删除</button></div>').join("");
+  box.querySelectorAll("[data-delete]").forEach((btn) => btn.onclick = async () => {
+    if (!confirm("确定删除这个 API Key？删除后使用它的客户端会立即失效，且无法恢复。")) return;
+    try { await api("/api/me/apikeys/" + encodeURIComponent(btn.dataset.delete), { method: "DELETE" }); toast("已删除"); await loadKeys(); } catch (e) { toast(e.message); }
   });
 }
 async function createKey() {

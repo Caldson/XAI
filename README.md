@@ -18,7 +18,7 @@
 - 训练数据：`shibing624/alpaca-zh` 的 `alpaca_gpt4_data_zh.json`，48,818 条中文指令数据。
 - 微调：`model/train.py` 在 CPU 上对语言模型 Linear 层做 LoRA（rank 8、alpha 16）微调，使用 AdamW + 余弦学习率调度 + gradient checkpointing，随后合并 LoRA 导出 `models/xring-ai-0.8b`。
 - 训练过程写入 `training_log.jsonl`，导出元数据写入 `models/xring-ai-0.8b/xai_training_metadata.json`。
-- 云端 API 的模型服务与本地模型分开：本地/外接模型免费，云端调用 `xai.caldson.us.ci/v1/` 使用 VTX 计费。
+- 云端 API 的模型服务与本地模型分开：本地/外接模型免费；云端 AI 聊天限免，云端开发 API `xai.caldson.us.ci/v1/` 使用 VTX 计费。
 - 云端推理优先使用**真实的 `xring-ai1.0:0.8b`**：本机 llama.cpp server 通过隧道暴露给 Cloudflare Worker，Worker 负责认证、VTX 计费、工具与协议转换；本机关机/上游不可用时自动回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + 中文 LoRA `xring-ai-zh`），响应里的 `xai_backend` 会标明 `upstream` 或 `workers-ai`。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此真实模型目前依赖本机桥接；真正不依赖本机的托管方案（HF PRO Space / VPS）见 [cloud-model/README.md](cloud-model/README.md) 与 [docs/cloud-model-plan.md](docs/cloud-model-plan.md)。
 
 > 基础模型与训练数据体积较大，不直接提交进仓库。按下面步骤下载后可复现训练。
@@ -137,21 +137,21 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
 
 安全模式下 `run-command` 与 `git-commit` / `git-push` / `git-fetch` / `git-pull` 都需要用户确认；只读模式不可用。
 
-本地 / Ollama / 外部模型免费；云端 `xai.caldson.us.ci/v1/` 才扣 VTX。
+本地 / Ollama / 外部模型免费；云端 AI 聊天限免，云端开发 API 仍按字符计费（`xai.caldson.us.ci/v1/`）。
 
 ## 云端 API、控制台与计费
 
 - Base URL：`https://xai.caldson.us.ci/v1/`
 - 控制台：`https://xai.caldson.us.ci/index.html`（Vitual XRing 的 `xai.html` 会直接跳转到此页面）
-- 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/撤销。
+- 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/删除。
 - OpenAI Chat Completions、Anthropic Messages 均可用，支持内置 `web-search`、`web-fetch` 工具。
 - 云端模型：优先使用真实的 `xring-ai1.0:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。响应里的 `xai_backend`（`upstream` / `workers-ai`）与 `GET /health` 会标明实际后端。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
 - 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`；稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。本机必须开机时才能提供真实模型；真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
-- 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 API 消费记录、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建 API Key；查看 API 文档；设置每日/每周/每月预算。
+- 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 **API 消费趋势图**（仅统计付费 API 调用；AI 聊天限免不计入）、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建/删除 API Key；查看 API 文档；设置每日/每周/每月预算。
 - 云端模型会自动读取当前余额、今日/30 天/累计消费与预算，因此可以回答“我余额多少、预算用了多少”等问题。
-- 计费：当前模型 `xring-ai1.0:0.8b` 在 **2027-01-10 23:59:59（Asia/Shanghai）前限时免费**；限免结束后输入 0.05 VTX/字符、输出 0.05 VTX/字符，不区分峰谷。
-- 扣款标题：限免期间 `XRing AI 1.0 限时免费`；限免结束后 `XRing AI 1.0`。响应中的 `xai_billing` 包含 `free`、`free_until`、`charge_cents`、`charge` 等字段。
-- 云网站（<https://xai.caldson.us.ci/index.html>）提供消费记录（24 小时 / 1 周 / 1 月 / 1 年 / 自定义）、Token 消耗、今日与累计消费、创建 API Key、查看文档、VTX 余额与每日/每周/每月预算。
+- 计费：**AI 聊天限免**（Vitual XRing AI 聊天页 / XAI Desktop 云端聊天，VTX 登录 Token）至 **2027-01-10 23:59:59（Asia/Shanghai）**；**常规开发 API 仍付费**：API Key 调用或不带聊天渠道标记的 `/v1` 调用按输入 0.05 VTX/字符、输出 0.05 VTX/字符计费，不区分峰谷。API Key 调用始终付费。
+- 扣款标题：AI 聊天限免期间 `XRing AI 1.0 限时免费`；常规开发 API 和限免结束后 `XRing AI 1.0`。响应中的 `xai_billing` 包含 `free`、`free_until`、`charge_cents`、`charge` 等字段。
+- 云网站（<https://xai.caldson.us.ci/index.html>）提供 API 消费趋势图（24 小时 / 1 周 / 1 月 / 1 年 / 自定义，仅付费 API）、Token 消耗、今日与累计消费、创建/删除 API Key、查看文档、VTX 余额与每日/每周/每月预算。
 
 ## 仓库结构
 
