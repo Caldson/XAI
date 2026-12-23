@@ -1050,6 +1050,8 @@ class Handler(BaseHTTPRequestHandler):
             if provider == "local" and body.get("think"):
                 try:
                     think_prefix, think_usage = local_think(messages, ctx, on_delta=on_delta, max_tokens=64, temperature=temperature)
+                    if think_prefix and not think_prefix.rstrip().endswith(("。", "！", "？", ".", "!", "?")):
+                        on_delta("thinking", "…")
                 except Exception as think_error:
                     emit({"type": "thinking", "delta": "（思考阶段未完成：" + str(think_error)[:80] + "）"})
             if provider == "local":
