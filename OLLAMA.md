@@ -63,7 +63,7 @@ API 调用（旧版 GGUF）可以传 `"think": false`；新版发布 tag 不需�
 }
 ```
 
-本地 XAI server 使用 `--reasoning off` 的 llama-server 和独立的 Ollama provider，不受 Ollama 默认 thinking 影响。
+本地 XAI server 的本地引擎默认 `enable_thinking=false`；Ollama provider 会按请求里的 `think` 参数调用 `/api/chat`，不受 Ollama CLI 默认 thinking 影响。
 
 ## 注意：偶发重复 / 抽风
 
