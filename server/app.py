@@ -207,6 +207,33 @@ def parse_loose_tool_call(text: str) -> tuple[str, dict] | None:
     return name, args
 
 
+def parse_fenced_tool_call(text: str) -> tuple[str, dict] | None:
+    """Parse a fenced tool call even when the 0.8B model emits a Windows path with a trailing backslash (invalid JSON)."""
+    for block in re.findall(r'```(?:json)?\s*([\s\S]*?)```', text or "", re.I):
+        if '"tool"' not in block and '"type"' not in block and '"name"' not in block:
+            continue
+        name_match = re.search(r'"(?:tool|type|name)"\s*:\s*"([\w-]+)"', block)
+        if not name_match:
+            continue
+        name = normalize_tool_name(name_match.group(1))
+        if name not in KNOWN_TOOL_NAMES:
+            continue
+        args: dict = {}
+        for key in ("path", "query", "url", "command", "description", "message", "content", "start_line", "end_line", "max_chars"):
+            found = re.search(rf'"{key}"\s*:\s*"([^"]*)"', block)
+            if not found:
+                continue
+            value = found.group(1)
+            if key in ("start_line", "end_line", "max_chars"):
+                try:
+                    value = int(value)
+                except Exception:
+                    pass
+            args[key] = value
+        return name, args
+    return None
+
+
 def extract_tool_call(text: str) -> tuple[str, dict] | None:
     decoder = json.JSONDecoder()
     for index, char in enumerate(text or ""):
@@ -219,7 +246,7 @@ def extract_tool_call(text: str) -> tuple[str, dict] | None:
         call = tool_call_from_any(data)
         if call:
             return call
-    return parse_loose_tool_call(text)
+    return parse_fenced_tool_call(text) or parse_loose_tool_call(text)
 
 
 def humanize_json_reply(text: str) -> str:
@@ -320,8 +347,8 @@ def strip_tool_call_blocks(text: str) -> str:
         try:
             data = json.loads(inner)
         except Exception:
-            return match.group(0)
-        if tool_call_from_any(data):
+            data = None
+        if tool_call_from_any(data) or parse_fenced_tool_call(match.group(0)):
             return ""
         return match.group(0)
     raw = re.sub(r"```(?:json)?\s*([\s\S]*?)```", fence, raw, flags=re.I)

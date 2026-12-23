@@ -220,7 +220,7 @@ let currentId = null, pendingFiles = [], busy = false, account = null;
 function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("on"), 2600); }
-function saveConvs() { localStorage.setItem(LS.convs, JSON.stringify(conversations.slice(0, 30))); }
+function saveConvs() { const clean = conversations.slice(0, 30).map((c) => { const copy = { ...c }; delete copy._timer; delete copy._raf; return copy; }); localStorage.setItem(LS.convs, JSON.stringify(clean)); }
 function current() { return conversations.find((c) => c.id === currentId) || null; }
 function saveCollapsed() { localStorage.setItem(LS.collapsed, JSON.stringify(collapsed)); }
 function saveActiveWorkspace() { localStorage.setItem(LS.activeWs, activeWorkspace || ""); }
@@ -549,6 +549,16 @@ function sanitizeAnswerText(text) {
   });
   value = value.replace(/```(?:json)?\s*([\s\S]*?)\s*```/gi, (match, inner) => {
     try { const call = toolCallInfo(JSON.parse(inner)); if (call) { calls.push(call); return ""; } } catch (e) {}
+    const looseName = /"(?:tool|type|name)"\s*:\s*"([\w-]+)"/.exec(inner);
+    if (looseName && TOOL_LABELS[looseName[1]]) {
+      const args = {};
+      for (const key of ["path", "query", "url", "command", "description", "message", "content"]) {
+        const found = new RegExp('"' + key + '"\\s*:\\s*"([^"]*)"').exec(inner);
+        if (found) args[key] = found[1];
+      }
+      calls.push({ tool: looseName[1], args });
+      return "";
+    }
     return match;
   });
   let out = "", i = 0;
@@ -568,7 +578,7 @@ function toolRequestHtml(call) {
   const args = call.args && typeof call.args === "object" ? call.args : {};
   const target = args.path || args.query || args.url || args.command || "";
   const label = TOOL_LABELS[name] || name || "工具";
-  return '<div class="tool-request"><b>工具请求未执行：' + esc(label) + '</b>' + (target ? ' <code>' + esc(String(target)) + '</code>' : '') + '<span>当前提供方无法执行本地工具，请切换到「本地」或「Ollama」后重试。</span></div>';
+  return '<div class="tool-request"><b>工具请求未能执行：' + esc(label) + '</b>' + (target ? ' <code>' + esc(String(target)) + '</code>' : '') + '<span>可能是格式无法解析，或当前提供方不支持该工具；请重试，或切换到「本地」/「Ollama」后再试。</span></div>';
 }
 function thinkingHtml(msg) {
   if (!msg || msg.role !== "assistant" || !msg.thinking) return "";
@@ -641,8 +651,8 @@ function updateStreamingMessage(msgIndex, conv, auto) {
   updateScrollButton();
 }
 function scheduleStreamRender(msgIndex, conv) {
-  if (conv._raf) return;
-  conv._raf = requestAnimationFrame(() => { conv._raf = null; updateStreamingMessage(msgIndex, conv, autoScroll); });
+  if (conv._timer) return;
+  conv._timer = setTimeout(() => { conv._timer = null; updateStreamingMessage(msgIndex, conv, autoScroll); }, 24);
 }
 function renderChips() {
   const box = $("chips"); box.innerHTML = "";
