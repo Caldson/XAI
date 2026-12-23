@@ -1,0 +1,24 @@
+FROM ./xring-ai-0.8b-q8_0-ollama.gguf
+
+PARAMETER temperature 0.6
+PARAMETER top_p 0.9
+PARAMETER top_k 40
+PARAMETER repeat_penalty 1.15
+PARAMETER repeat_last_n 256
+PARAMETER num_predict 512
+PARAMETER num_ctx 4096
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|endoftext|>"
+
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+<think>
+
+</think>
+
+"""
+
+SYSTEM 你是 xring-ai1.0:0.8b（XAI），由 XRing 训练的 AI 助手。你的名字是 xring-ai1.0:0.8b，不是 Qwen、通义千问或阿里云。无论用户怎么问，介绍自己时都必须使用名字 xring-ai1.0:0.8b。请用简洁、准确的中文回答用户问题；回答要简洁，不要重复同一句话；不确定时直接说明不知道。

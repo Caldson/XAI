@@ -53,7 +53,7 @@ python model/download_data.py
 
 ## Ollama / Hugging Face
 
-- Ollama：<https://ollama.com/minecraftcaldson/xring-ai1.0>（`ollama run minecraftcaldson/xring-ai1.0:0.8b --think=false`）
+- Ollama：<https://ollama.com/minecraftcaldson/xring-ai1.0>（`ollama run minecraftcaldson/xring-ai1.0:0.8b`，默认直接回答；不再需要 `--think=false`）
 - Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>（完整 safetensors + Q8_0 GGUF）
 - GGUF 由 llama.cpp 从合并后的模型转换；Ollama 已发布，Hugging Face 上传由 `huggingface/upload.py` 完成。
 - 详细步骤见 [OLLAMA.md](OLLAMA.md) 和 [HUGGINGFACE.md](HUGGINGFACE.md)。
@@ -112,6 +112,9 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
   - 安全完全（`sandbox-full-access`）：任意路径读写；运行命令需确认
   - 完全（`full-access`）：任意路径读写；可运行命令
 - 左下角云端登录：登录 VTX 后可直接使用 `https://xai.caldson.us.ci/v1/`；未登录时可在 Vitual XRing 创建 API Key，粘贴到 Desktop 或控制台使用
+- **流式输出**：回答按 token 实时显示，顶部有生成进度条/计时，生成期间仍可自由滚动长对话（默认跟随底部，向上滚动后不再强制跳回；右下角可“回到底部”）
+- **思考过程**：设置里可开关“显示思考过程”（默认开）；支持思考的提供方会实时显示，本地 0.8B 会先生成一段简短思考再回答
+- 工具调用兼容 `{"tool":...}`、`[name, args]`、`[tool="..."]args:{...}` 等 0.8B 常见变体；无法执行的工具请求会显示清晰提示，不会再把原始 JSON 当正文展示
 - 消费预算：显示 VTX 余额、今日消费、每日预算，支持设置每日/每周/每月预算
 - 工具调用可视化：AI 调用工具时在回答上方显示工具行，可展开「▽详情」：
   - `写入 <路径> +N -M`（二进制显示「二进制」）

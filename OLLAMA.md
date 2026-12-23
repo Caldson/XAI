@@ -5,6 +5,7 @@
 - 模型页：<https://ollama.com/minecraftcaldson/xring-ai1.0>
 - 拉取：`ollama pull minecraftcaldson/xring-ai1.0:0.8b`
 - 运行：`ollama run minecraftcaldson/xring-ai1.0:0.8b`
+- 直接运行即可，**不需要**再加 `--think=false`。该 tag 使用“非思考”Ollama 打包（见下方），`Thinking...` 不会再无限循环，输出是最终回答。
 
 ## 本机导出/发布流程
 
@@ -19,14 +20,21 @@ $env:PYTHONPATH = ".\llama.cpp\gguf-py"
   --outtype q8_0
 ```
 
-2. 用 Modelfile 创建 Ollama 模型：
+2. 生成 Ollama 专用 GGUF（去掉 Qwen3.5 内嵌的 thinking chat template）：
+
+```powershell
+.venv\Scripts\python.exe .\model\make_ollama_gguf.py
+# 产物：models\xring-ai-0.8b-q8_0-ollama.gguf
+```
+
+3. 用 Modelfile 创建 Ollama 模型：
 
 ```powershell
 cd models
 ollama create xring-ai1.0:0.8b -f .\Modelfile.xring-ai
 ```
 
-3. 推送到自己的 Ollama 命名空间：
+4. 推送到自己的 Ollama 命名空间：
 
 ```powershell
 ollama signin
@@ -36,24 +44,26 @@ ollama push minecraftcaldson/xring-ai1.0:0.8b
 
 ## 注意：thinking 输出
 
-Qwen3.5 GGUF 默认会先输出 `<think>` 推理。建议：
+Qwen3.5 原始 GGUF 的内嵌 chat template 声明了 thinking 能力；Ollama 会优先使用这个内嵌模板，因此直接 `ollama run` 默认会进入很长的思考，甚至把 512 token 预算全部耗在思考上而不回答。本仓库从两个层面处理：
+
+1. 发布用的 `minecraftcaldson/xring-ai1.0:0.8b` 使用 **`xring-ai-0.8b-q8_0-ollama.gguf`**（已移除内嵌 chat template，`ollama show` 的 Capabilities 只有 `completion`），并在 `Modelfile` 里显式写入带空 `<think></think>` 预填的 ChatML 模板，因此默认直接输出回答。
+2. 如果你手动从 HF 的 `xring-ai-0.8b-q8_0.gguf`（仍带内嵌 thinking 模板）重建，需要显式关闭思考：
 
 ```powershell
 ollama run minecraftcaldson/xring-ai1.0:0.8b --think=false "你好"
 ```
 
-API 调用：
+API 调用（旧版 GGUF）可以传 `"think": false`；新版发布 tag 不需要。
 
 ```json
 {
   "model": "minecraftcaldson/xring-ai1.0:0.8b",
   "messages": [{"role": "user", "content": "你好"}],
-  "stream": false,
-  "think": false
+  "stream": false
 }
 ```
 
-如果不关闭 thinking，Ollama 的 `/api/chat` 会把推理放在 `message.thinking`、正文放在 `message.content`。本仓库的 GGUF 使用 Qwen3.5 chat 模板和 `<|im_end|>` stop token。
+本地 XAI server 使用 `--reasoning off` 的 llama-server 和独立的 Ollama provider，不受 Ollama 默认 thinking 影响。
 
 ## 注意：偶发重复 / 抽风
 
@@ -69,6 +79,7 @@ Error: search API error (status 402)
 
 ## 文件
 
-- `models/xring-ai-0.8b-q8_0.gguf`：Q8_0 GGUF（约 801 MB）
-- `models/Modelfile.xring-ai`：Ollama Modelfile
-- 本地模型：`xring-ai1.0:0.8b`（Ollama 列表可见）
+- `models/xring-ai-0.8b-q8_0.gguf`：Q8_0 GGUF（约 801 MB，保留 Qwen3.5 内嵌模板，供 llama.cpp server 使用）
+- `models/xring-ai-0.8b-q8_0-ollama.gguf`：Ollama 专用 GGUF（同样权重，移除内嵌 chat template；由 `model/make_ollama_gguf.py` 生成）
+- `models/Modelfile.xring-ai`：Ollama Modelfile（FROM 指向 `-ollama.gguf`，显式非思考模板）
+- 本地模型：`xring-ai1.0:0.8b`（Ollama 列表可见；与已发布的 `minecraftcaldson/xring-ai1.0:0.8b` 同为修复后的非思考打包）

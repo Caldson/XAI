@@ -43,6 +43,6 @@ cd C:\Users\minec\Desktop\项目\GitHub\XAI
 .venv\Scripts\python.exe server\app.py --port 4350
 ```
 
-Ollama 的 `xring-ai1.0:0.8b` 仍然可用（`ollama run xring-ai1.0:0.8b --think=false`），但 Ollama 的 OpenAI 兼容接口会把推理放进 `reasoning` 字段；DSH 这里使用带 `--reasoning off` 的本地 API，输出更干净。
+Ollama 的 `xring-ai1.0:0.8b` 仍然可用（修复后的 tag 可直接 `ollama run xring-ai1.0:0.8b`，不再需要 `--think=false`），但 Ollama 的 OpenAI 兼容接口会把推理放进 `reasoning` 字段；DSH 这里使用带 `--reasoning off` 的本地 API，输出更干净。
 
 说明：DSH 的本地工具（文件/命令）由 DSH 自己的 agent 负责；`xring-ai` 路由当前面向对话，小模型对复杂工具链的支持有限。模型切换后请按 DSH 的模型选择器选择 **XRing AI → XRing AI 1.0 [Beta]**。

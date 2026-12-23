@@ -19,16 +19,22 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .side-bottom{padding:10px 12px 12px;border-top:1px solid var(--line);background:#fbfbfc}
 .usage{border:1px solid var(--line);border-radius:11px;padding:10px;margin-bottom:9px;background:#fff;font-size:11.5px;display:none}.usage.on{display:block}.usage .urow{display:flex;justify-content:space-between;margin:3px 0;color:var(--muted)}.usage .urow b{color:var(--text)}.usage .ulink{display:flex;gap:6px;margin-top:7px}.usage .ulink button{flex:1;font-size:11px;padding:5px 7px;border:1px solid var(--line);background:#fff;border-radius:7px}
 .account{display:flex;align-items:center;gap:9px}.avatar{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-weight:750;font-size:12px;flex:0 0 30px}.acc-main{flex:1;min-width:0}.acc-name{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 8px;font-size:11px;color:#3c4250}.acc-btn:hover{border-color:#cfd4dd}
-main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--bg);position:relative}
 .topbar{height:58px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;gap:10px;padding:0 20px;flex:0 0 58px}.conv-title{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.spacer{flex:1}
 .mode-wrap{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11.5px}.mode-wrap select,.model-select{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px;color:#333845;max-width:220px}
 .icon-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;font-size:12px;color:#444a57}.icon-btn:hover{border-color:#cfd4dd}
-.messages{flex:1;overflow:auto;padding:26px 0 14px}.thread{max-width:820px;margin:0 auto;padding:0 22px;display:flex;flex-direction:column;gap:20px}
+.messages{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding:26px 0 14px}.thread{max-width:820px;margin:0 auto;padding:0 22px;display:flex;flex-direction:column;gap:20px}
 .empty{max-width:660px;margin:10vh auto 0;padding:0 22px;text-align:center}.empty .mark{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#111827,#2563eb);color:#fff;display:grid;place-items:center;font-weight:900;font-size:20px;margin:0 auto 16px}.empty h1{font-size:23px;letter-spacing:-.03em;margin:0 0 8px}.empty p{color:var(--muted);font-size:13px;margin:0 0 20px;line-height:1.7}.suggest{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;text-align:left}.suggest button{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 13px;text-align:left;font-size:12.5px;color:#333845;line-height:1.5}.suggest button:hover{border-color:#b9c9ee;box-shadow:0 2px 8px rgba(37,99,235,.06)}.suggest b{display:block;margin-bottom:3px;font-size:12.5px;color:var(--text)}.suggest span{color:var(--muted);font-size:11.5px}
 .msg{display:flex;gap:11px;line-height:1.7;font-size:13.5px}.msg .who{width:28px;height:28px;border-radius:50%;flex:0 0 28px;display:grid;place-items:center;font-size:11px;font-weight:750;margin-top:2px}.msg.assistant .who{background:var(--soft);color:var(--accent)}.msg.user{flex-direction:row-reverse}.msg.user .who{background:#111827;color:#fff}.msg .body{min-width:0;max-width:88%}.msg.user .body{background:#eff4ff;border:1px solid #dbe6ff;border-radius:14px 14px 4px 14px;padding:9px 13px;white-space:pre-wrap;word-break:break-word}.msg.assistant .body{background:#fff;border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:11px 14px;box-shadow:0 1px 2px rgba(16,24,40,.03);white-space:pre-wrap;word-break:break-word}
 .msg .files{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.file-chip{font-size:10.5px;background:#fff;border:1px solid #dbe6ff;color:#1d4ed8;border-radius:6px;padding:2px 6px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg .meta{font-size:10.5px;color:var(--muted);margin-top:7px}.msg .billing{font-size:10.5px;color:var(--green);margin-top:4px}.msg .billing.err{color:var(--red)}
 .typing{color:var(--muted);font-size:12.5px;padding:2px 0}.typing::after{content:"…";animation:dots 1.2s infinite steps(4)}@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.genbar{height:3px;flex:0 0 3px;background:#e8eaef;overflow:hidden;display:none}.genbar.on{display:block}.genbar i{display:block;height:100%;width:38%;background:linear-gradient(90deg,#93c5fd,#2563eb,#93c5fd);animation:genbar 1.15s linear infinite}@keyframes genbar{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+.gen-status{display:none;align-items:center;gap:5px;font-size:11px;color:var(--accent);background:#eef4ff;border:1px solid #dbe6ff;border-radius:999px;padding:4px 9px;white-space:nowrap}.gen-status.on{display:inline-flex}.gen-status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:.32}50%{opacity:1}}
+.thinking-box{margin:0 0 8px;border:1px solid #e6e9f1;background:#f8f9fc;border-radius:9px;padding:7px 10px;font-size:12px;color:#4b5563;line-height:1.65}.thinking-box summary{cursor:pointer;font-weight:650;color:#5b6270;list-style:none;user-select:none}.thinking-box summary::-webkit-details-marker{display:none}.thinking-box summary::before{content:"▸ ";color:#8b93a1}.thinking-box[open] summary::before{content:"▾ "}.thinking-box summary .typing{font-weight:500;font-size:11px;padding:0;color:#7b8494;margin-left:3px}.thinking-body{margin-top:6px;white-space:pre-wrap;word-break:break-word;color:#5b6270;max-height:260px;overflow:auto;padding-right:4px;font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:11.5px;line-height:1.6}
+.tool-request{background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:8px 10px;font-size:12px;color:#92400e;line-height:1.6;margin-bottom:6px}.tool-request code{font-family:Consolas,monospace;background:#fff;border:1px solid #fde68a;border-radius:5px;padding:1px 5px;font-size:11.5px;word-break:break-all}.tool-request span{display:block;color:#a16207;font-size:11px;margin-top:3px}
+.scroll-bottom{display:none;position:absolute;right:24px;bottom:118px;z-index:20;border:1px solid #cfd9ee;background:#fff;color:#1d4ed8;border-radius:999px;padding:7px 12px;font-size:11.5px;box-shadow:0 4px 14px rgba(16,24,40,.12)}.scroll-bottom.on{display:block}.scroll-bottom:hover{background:#eff4ff}
+.msg.streaming .body::after{content:"▍";color:var(--accent);animation:pulse 1s ease-in-out infinite;margin-left:2px}
 .approval{background:#fffbeb;border:1px solid #fde68a;border-radius:11px;padding:11px 12px;margin-top:8px;font-size:12.5px;color:#92400e}.approval code{display:block;background:#fff;border:1px solid #fde68a;padding:6px 8px;border-radius:7px;margin:6px 0;font-size:12px;white-space:pre-wrap;word-break:break-all}.approval .btns{display:flex;gap:7px;margin-top:7px}.approval button{border:1px solid #fcd34d;background:#fff;border-radius:7px;padding:5px 11px;font-size:12px}.approval button.allow{background:#d97706;border-color:#d97706;color:#fff}
 .composer-wrap{padding:0 22px 16px;background:linear-gradient(180deg,rgba(247,248,250,0),var(--bg) 35%)}.composer{max-width:820px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 11px 9px;box-shadow:0 6px 22px rgba(16,24,40,.06)}.composer:focus-within{border-color:#b6c8f5;box-shadow:0 0 0 3px #2563eb0d,0 6px 22px rgba(16,24,40,.06)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 2px 8px}.chip{display:inline-flex;align-items:center;gap:5px;background:#f2f5fb;border:1px solid #e1e8f5;border-radius:7px;padding:3px 7px;font-size:11px;color:#334155}.chip button{border:0;background:transparent;color:#8b93a1;padding:0 1px;font-size:13px}
@@ -111,6 +117,7 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
     <header class="topbar">
       <div class="conv-title" id="convTitle">新对话</div>
       <div class="spacer"></div>
+      <span class="gen-status" id="genStatus">正在思考…</span>
       <label class="mode-wrap" title="权限档位：只读 / 安全读写 / 读写 / 安全完全 / 完全"><span>权限</span>
         <select id="modeSelect">
           <option value="read-only">只读</option>
@@ -128,7 +135,9 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
       </select>
       <button class="icon-btn" id="settingsBtn">设置</button>
     </header>
+    <div class="genbar" id="genBar"><i></i></div>
     <div class="messages" id="messages"></div>
+    <button class="scroll-bottom" id="scrollBottom" type="button">↓ 回到底部</button>
     <div class="composer-wrap">
       <div class="composer">
         <div class="chips" id="chips"></div>
@@ -162,6 +171,7 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
   <div class="field"><label>外部模型 Base URL</label><input id="extBase" placeholder="https://api.deepseek.com/v1"></div>
   <div class="field"><label>外部模型 API Key</label><input id="extKey" type="password" placeholder="sk-..."></div>
   <div class="field"><label>外部模型名称</label><input id="extModel" placeholder="deepseek-chat"></div>
+  <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--text)"><input id="showThinking" type="checkbox" style="width:auto;margin:0"> 显示思考过程</label><div class="fine">支持思考的提供方（外部 / Ollama）会实时显示；本地 0.8B 会先生成一段简短思考再回答（关闭可更快）。</div></div>
   <div class="field"><label>本地服务状态</label><div class="fine" id="engineStatus">检测中…</div></div>
   <div class="actions"><button class="btn" data-close="settingsModal">取消</button><button class="btn primary" id="saveSettings">保存</button></div>
 </div></div>
@@ -195,10 +205,12 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
 <script>
 const $ = (id) => document.getElementById(id);
 const MODE_LABELS = { "read-only": "只读", "sandbox-workspace-access": "安全读写（命令需确认）", "workspace-access": "读写（默认）", "sandbox-full-access": "安全完全（命令需确认）", "full-access": "完全" };
-const LS = { convs: "xai_desktop_convs", token: "xai_desktop_token", mode: "xai_desktop_mode", provider: "xai_desktop_provider", ext: "xai_desktop_ext", activeWs: "xai_desktop_active_ws", collapsed: "xai_desktop_ws_collapsed" };
+const LS = { convs: "xai_desktop_convs", token: "xai_desktop_token", mode: "xai_desktop_mode", provider: "xai_desktop_provider", ext: "xai_desktop_ext", activeWs: "xai_desktop_active_ws", collapsed: "xai_desktop_ws_collapsed", think: "xai_desktop_think" };
 let token = localStorage.getItem(LS.token) || "";
 let mode = localStorage.getItem(LS.mode) || "workspace-access";
 let provider = localStorage.getItem(LS.provider) || (token ? "cloud" : "local");
+let showThinking = localStorage.getItem(LS.think) !== "0";
+let autoScroll = true;
 let external = JSON.parse(localStorage.getItem(LS.ext) || '{"baseUrl":"","apiKey":"","model":""}');
 let workspaces = [];
 let conversations = JSON.parse(localStorage.getItem(LS.convs) || "[]");
@@ -233,13 +245,13 @@ function migrateConversations() {
 function newConversation(workspacePath) {
   const ws = (workspacePath && workspaces.includes(workspacePath)) ? workspacePath : normalizedWorkspace();
   const conv = { id: uid(), title: "新对话", messages: [], workspace: ws, createdAt: Date.now() };
-  conversations.unshift(conv); currentId = conv.id;
+  conversations.unshift(conv); currentId = conv.id; autoScroll = true;
   if (ws) { activeWorkspace = ws; collapsed[ws] = false; saveCollapsed(); saveActiveWorkspace(); }
   saveConvs(); renderAll(); $("input").focus();
 }
 function ensureConversation() { if (!current()) { newConversation(); } return current(); }
 function switchConversation(id) {
-  currentId = id;
+  currentId = id; autoScroll = true;
   const conv = conversations.find((c) => c.id === id);
   if (conv && conv.workspace) { activeWorkspace = conv.workspace; collapsed[conv.workspace] = false; saveCollapsed(); saveActiveWorkspace(); }
   pendingFiles = []; renderAll();
@@ -501,32 +513,83 @@ function renderTools(evs, convId, msgIndex, hasAnswer) {
   });
   return html + '</div>';
 }
-function renderMessages() {
-  const conv = current(); const area = $("messages");
-  if (!conv || !conv.messages.length) {
-    area.innerHTML = '<div class="empty"><div class="mark">X</div><h1>有什么可以帮你？</h1><p>XAI Desktop · xring-ai1.0:0.8b。工具始终启用；支持引用文件、工作区、多会话和五种权限档位。</p><div class="suggest"><button data-q="用一句话介绍你自己"><b>认识 XAI</b><span>你好，介绍一下你自己</span></button><button data-q="帮我搜索一下今天 AI 领域的重要新闻"><b>联网搜索</b><span>工具始终启用，自动搜索网页</span></button><button data-q="列出当前工作区的文件，并总结这个项目"><b>查看工作区</b><span>先添加工作区，再让 XAI 阅读</span></button><button data-q="我想用 Python 写一个小工具，请给我一个简单的方案"><b>写代码</b><span>安全读写模式下改文件、运行命令</span></button></div></div>';
-    area.querySelectorAll("[data-q]").forEach((btn) => btn.onclick = () => { $("input").value = btn.dataset.q; $("input").focus(); });
-    return;
+function toolCallInfo(data) {
+  if (Array.isArray(data) && data.length === 2 && typeof data[0] === "string" && data[1] && typeof data[1] === "object" && TOOL_LABELS[data[0]]) return { tool: data[0], args: data[1] };
+  if (!data || typeof data !== "object") return null;
+  const name = data.tool || data.type || data.name;
+  if (!name || !TOOL_LABELS[String(name)]) return null;
+  let args = data.args != null ? data.args : (data.arguments != null ? data.arguments : (data.parameters != null ? data.parameters : {}));
+  if (typeof args === "string") { try { args = JSON.parse(args); } catch (e) { args = {}; } }
+  return { tool: String(name), args: args && typeof args === "object" ? args : {} };
+}
+function balancedJsonEnd(value, start) {
+  const open = value[start], close = open === "{" ? "}" : "]";
+  let depth = 0, inString = false, escaped = false;
+  for (let j = start; j < value.length; j++) {
+    const c = value[j];
+    if (inString) { if (escaped) escaped = false; else if (c === "\\") escaped = true; else if (c === '"') inString = false; }
+    else if (c === '"') inString = true;
+    else if (c === open) depth++;
+    else if (c === close) { depth--; if (depth === 0) return j + 1; }
   }
-  const thread = document.createElement("div"); thread.className = "thread";
-  conv.messages.forEach((msg, msgIndex) => {
-    const div = document.createElement("div"); div.className = "msg " + msg.role;
-    const files = (msg.files || []).map((f) => '<span class="file-chip" title="' + esc(f) + '">' + esc(f.split(/[\\/]/).pop() || f) + '</span>').join("");
-    const answer = msg.display || msg.content || "";
-    const tools = msg.role === "assistant" && Array.isArray(msg.tools) && msg.tools.length ? renderTools(msg.tools, conv.id, msgIndex, !!answer) : "";
-    let body = tools + (answer ? esc(answer) : "");
-    if (msg.approval) {
-      const a = msg.approval;
-      body += '<div class="approval"><b>需要你的确认</b><div>' + esc(a.description || "运行命令") + '</div>' + (a.command ? '<code>' + esc(a.command) + '</code>' : "") + '<div class="btns"><button class="allow" data-approve="' + esc(a.approval_id) + '">允许执行</button><button data-deny="' + esc(a.approval_id) + '">拒绝</button></div></div>';
+  return -1;
+}
+function sanitizeAnswerText(text) {
+  const calls = [];
+  let value = String(text || "");
+  value = value.replace(/\[tool\s*=\s*["']?([\w-]+)["']?\]\s*(?:args\s*:\s*)?\{([^{}]*)\}/g, (match, name, argsRaw) => {
+    if (!TOOL_LABELS[name]) return match;
+    const args = {};
+    for (const key of ["path", "query", "url", "command", "description", "message", "content"]) {
+      const found = new RegExp(key + '\\s*:\\s*"([^"]*)"').exec(argsRaw) || new RegExp(key + "\\s*:\\s*'([^']*)'").exec(argsRaw);
+      if (found) args[key] = found[1];
     }
-    const billing = msg.billing ? '<div class="billing' + (msg.billing.error ? " err" : "") + '">' + (msg.billing.error ? "计费失败：" + esc(msg.billing.error) : (msg.billing.free ? "限时免费" : "已计费 " + esc(msg.billing.charge || "") + " VTX") + " · " + esc(msg.billing.title || "") + " · " + esc(msg.billing.description || "")) + '</div>' : "";
-    div.innerHTML = '<div class="who">' + (msg.role === "user" ? "你" : "X") + '</div><div class="body">' + body + (files ? '<div class="files">' + files + '</div>' : "") + (msg.meta ? '<div class="meta">' + esc(msg.meta) + '</div>' : "") + billing + '</div>';
-    thread.appendChild(div);
+    calls.push({ tool: name, args });
+    return "";
   });
-  if (busy) { const d = document.createElement("div"); d.className = "msg assistant"; d.innerHTML = '<div class="who">X</div><div class="body"><span class="typing">XAI 正在思考</span></div>'; thread.appendChild(d); }
-  area.innerHTML = ""; area.appendChild(thread); area.scrollTop = area.scrollHeight;
-  area.querySelectorAll("[data-approve]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.approve, true));
-  area.querySelectorAll("[data-deny]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.deny, false));
+  value = value.replace(/```(?:json)?\s*([\s\S]*?)\s*```/gi, (match, inner) => {
+    try { const call = toolCallInfo(JSON.parse(inner)); if (call) { calls.push(call); return ""; } } catch (e) {}
+    return match;
+  });
+  let out = "", i = 0;
+  while (i < value.length) {
+    if (value[i] === "{" || value[i] === "[") {
+      const end = balancedJsonEnd(value, i);
+      if (end > i) {
+        try { const call = toolCallInfo(JSON.parse(value.slice(i, end))); if (call) { calls.push(call); i = end; continue; } } catch (e) {}
+      }
+    }
+    out += value[i++];
+  }
+  return { text: out.trim(), calls };
+}
+function toolRequestHtml(call) {
+  const name = String(call.tool || "");
+  const args = call.args && typeof call.args === "object" ? call.args : {};
+  const target = args.path || args.query || args.url || args.command || "";
+  const label = TOOL_LABELS[name] || name || "工具";
+  return '<div class="tool-request"><b>工具请求未执行：' + esc(label) + '</b>' + (target ? ' <code>' + esc(String(target)) + '</code>' : '') + '<span>当前提供方无法执行本地工具，请切换到「本地」或「Ollama」后重试。</span></div>';
+}
+function thinkingHtml(msg) {
+  if (!msg || msg.role !== "assistant" || !msg.thinking) return "";
+  return '<details class="thinking-box" open><summary>思考过程' + (msg.streaming ? ' <span class="typing">正在思考</span>' : '') + '</summary><div class="thinking-body">' + esc(msg.thinking) + '</div></details>';
+}
+function bodyHtml(msg, msgIndex, convId) {
+  const files = (msg.files || []).map((f) => '<span class="file-chip" title="' + esc(f) + '">' + esc(f.split(/[\\/]/).pop() || f) + '</span>').join("");
+  let answer = msg.display || msg.content || "";
+  const sanitized = msg.role === "assistant" ? sanitizeAnswerText(answer) : { text: answer, calls: [] };
+  answer = sanitized.text;
+  const rawCalls = sanitized.calls || [];
+  const tools = msg.role === "assistant" && Array.isArray(msg.tools) && msg.tools.length ? renderTools(msg.tools, convId, msgIndex, !!answer || rawCalls.length > 0) : "";
+  let body = thinkingHtml(msg) + tools + (answer ? esc(answer) : "") + rawCalls.map((call) => toolRequestHtml(call)).join("");
+  if (msg.approval) {
+    const a = msg.approval;
+    body += '<div class="approval"><b>需要你的确认</b><div>' + esc(a.description || "运行命令") + '</div>' + (a.command ? '<code>' + esc(a.command) + '</code>' : "") + '<div class="btns"><button class="allow" data-approve="' + esc(a.approval_id) + '">允许执行</button><button data-deny="' + esc(a.approval_id) + '">拒绝</button></div></div>';
+  }
+  const billing = msg.billing ? '<div class="billing' + (msg.billing.error ? " err" : "") + '">' + (msg.billing.error ? "计费失败：" + esc(msg.billing.error) : (msg.billing.free ? "限时免费" : "已计费 " + esc(msg.billing.charge || "") + " VTX") + " · " + esc(msg.billing.title || "") + " · " + esc(msg.billing.description || "")) + '</div>' : "";
+  return body + (files ? '<div class="files">' + files + '</div>' : "") + (msg.meta ? '<div class="meta">' + esc(msg.meta) + '</div>' : "") + billing;
+}
+function bindToolToggles(area) {
   area.querySelectorAll("[data-tool-toggle]").forEach((btn) => btn.onclick = () => {
     const key = btn.dataset.toolToggle;
     const tool = btn.closest(".tool"); if (!tool) return;
@@ -538,6 +601,48 @@ function renderMessages() {
     btn.textContent = open ? "△收起" : "▽详情";
     btn.setAttribute("aria-expanded", open ? "true" : "false");
   });
+}
+function scrollToBottom() { const area = $("messages"); if (area) area.scrollTop = area.scrollHeight; }
+function isNearBottom() { const area = $("messages"); return !area || area.scrollHeight - area.scrollTop - area.clientHeight < 80; }
+function updateScrollButton() { const btn = $("scrollBottom"); if (btn) btn.classList.toggle("on", !!current() && !!current().messages.length && !isNearBottom()); }
+function renderMessages() {
+  const conv = current(); const area = $("messages");
+  if (!conv || !conv.messages.length) {
+    area.innerHTML = '<div class="empty"><div class="mark">X</div><h1>有什么可以帮你？</h1><p>XAI Desktop · xring-ai1.0:0.8b。工具始终启用；支持引用文件、工作区、多会话和五种权限档位。</p><div class="suggest"><button data-q="用一句话介绍你自己"><b>认识 XAI</b><span>你好，介绍一下你自己</span></button><button data-q="帮我搜索一下今天 AI 领域的重要新闻"><b>联网搜索</b><span>工具始终启用，自动搜索网页</span></button><button data-q="列出当前工作区的文件，并总结这个项目"><b>查看工作区</b><span>先添加工作区，再让 XAI 阅读</span></button><button data-q="我想用 Python 写一个小工具，请给我一个简单的方案"><b>写代码</b><span>安全读写模式下改文件、运行命令</span></button></div></div>';
+    area.querySelectorAll("[data-q]").forEach((btn) => btn.onclick = () => { $("input").value = btn.dataset.q; $("input").focus(); });
+    updateScrollButton();
+    return;
+  }
+  const prevTop = area.scrollTop;
+  const thread = document.createElement("div"); thread.className = "thread";
+  conv.messages.forEach((msg, msgIndex) => {
+    const div = document.createElement("div"); div.className = "msg " + msg.role + (msg.streaming ? " streaming" : ""); div.dataset.msgIndex = String(msgIndex);
+    div.innerHTML = '<div class="who">' + (msg.role === "user" ? "你" : "X") + '</div><div class="body">' + bodyHtml(msg, msgIndex, conv.id) + '</div>';
+    thread.appendChild(div);
+  });
+  const hasStreaming = conv.messages.some((m) => m.role === "assistant" && m.streaming);
+  if (busy && !hasStreaming) { const d = document.createElement("div"); d.className = "msg assistant"; d.innerHTML = '<div class="who">X</div><div class="body"><span class="typing">XAI 正在思考</span></div>'; thread.appendChild(d); }
+  area.innerHTML = ""; area.appendChild(thread);
+  if (autoScroll) scrollToBottom(); else area.scrollTop = prevTop;
+  area.querySelectorAll("[data-approve]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.approve, true));
+  area.querySelectorAll("[data-deny]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.deny, false));
+  bindToolToggles(area);
+  updateScrollButton();
+}
+function updateStreamingMessage(msgIndex, conv, auto) {
+  const area = $("messages"); if (!area || !conv) return;
+  const msg = conv.messages[msgIndex]; if (!msg) return;
+  const nodes = area.querySelectorAll(".thread > .msg");
+  const node = nodes[msgIndex]; if (!node || !node.querySelector(".body")) return;
+  node.classList.toggle("streaming", !!msg.streaming);
+  node.querySelector(".body").innerHTML = bodyHtml(msg, msgIndex, conv.id);
+  bindToolToggles(area);
+  if (auto) scrollToBottom();
+  updateScrollButton();
+}
+function scheduleStreamRender(msgIndex, conv) {
+  if (conv._raf) return;
+  conv._raf = requestAnimationFrame(() => { conv._raf = null; updateStreamingMessage(msgIndex, conv, autoScroll); });
 }
 function renderChips() {
   const box = $("chips"); box.innerHTML = "";
@@ -553,6 +658,109 @@ function buildApiMessages(conv) {
   return conv.messages.filter((m) => !m.approval).map((m) => ({ role: m.role, content: m.content }));
 }
 function autoGrow() { const el = $("input"); el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 180) + "px"; }
+let genTimer = null, genStart = 0, genLabel = "正在思考…";
+function startGeneration(label) {
+  genLabel = label || "正在思考…"; genStart = Date.now();
+  $("genBar").classList.add("on");
+  const status = $("genStatus"); status.classList.add("on"); status.textContent = genLabel + " 0s";
+  if (genTimer) clearInterval(genTimer);
+  genTimer = setInterval(() => {
+    if (!busy) return;
+    const seconds = Math.max(0, Math.round((Date.now() - genStart) / 1000));
+    $("genStatus").textContent = genLabel + " " + seconds + "s";
+  }, 1000);
+  $("send").disabled = true;
+}
+function setGenerationLabel(label) {
+  genLabel = label;
+  if (!busy) return;
+  const seconds = Math.max(0, Math.round((Date.now() - genStart) / 1000));
+  const status = $("genStatus"); status.classList.add("on"); status.textContent = label + " " + seconds + "s";
+}
+function stopGeneration() {
+  if (genTimer) { clearInterval(genTimer); genTimer = null; }
+  $("genBar").classList.remove("on");
+  $("genStatus").classList.remove("on");
+  $("send").disabled = false;
+}
+function applyResult(assistant, result) {
+  const approval = result.approval_required && result.approval_required.approval_id ? result.approval_required : null;
+  assistant.content = result.content || assistant.content || "";
+  assistant.display = approval ? (assistant.content || "我需要运行一个命令，请确认：") : assistant.content;
+  assistant.thinking = result.thinking || assistant.thinking || "";
+  assistant.billing = result.billing;
+  assistant.approval = approval;
+  assistant.tools = Array.isArray(result.tool_events) ? result.tool_events : assistant.tools;
+  assistant.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : "";
+  assistant.streaming = false;
+}
+function handleSseEvent(event, assistant, conv, index) {
+  switch (event.type) {
+    case "thinking":
+      assistant.thinking += event.delta || "";
+      setGenerationLabel("正在思考…");
+      scheduleStreamRender(index, conv);
+      break;
+    case "content":
+      assistant.content += event.delta || "";
+      assistant.display = assistant.content;
+      setGenerationLabel("正在生成…");
+      scheduleStreamRender(index, conv);
+      break;
+    case "reset":
+      assistant.content = ""; assistant.display = "";
+      scheduleStreamRender(index, conv);
+      break;
+    case "replace":
+      assistant.content = event.content || ""; assistant.display = assistant.content;
+      scheduleStreamRender(index, conv);
+      break;
+    case "tool":
+      if (event.event) {
+        assistant.tools.push(event.event);
+        setGenerationLabel("正在执行工具…");
+        renderMessages();
+      }
+      break;
+    case "approval":
+      if (event.approval) assistant.approval = event.approval;
+      break;
+    case "done":
+      applyResult(assistant, event.result || {});
+      scheduleStreamRender(index, conv);
+      break;
+    case "error":
+      throw new Error(event.message || "生成失败");
+  }
+}
+async function readSse(response, assistant, conv, index) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const processBlock = (block) => {
+    for (const line of block.split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      let event;
+      try { event = JSON.parse(payload); } catch (e) { continue; }
+      handleSseEvent(event, assistant, conv, index);
+    }
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      processBlock(block);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) processBlock(buffer.trim());
+}
 async function sendMessage() {
   if (busy) return;
   const conv = ensureConversation();
@@ -566,25 +774,38 @@ async function sendMessage() {
   }
   conv.messages.push({ role: "user", content: augmented, display: text || "（引用文件）", files: pendingFiles.map((f) => f.path) });
   if (conv.title === "新对话") conv.title = (text || pendingFiles[0]?.path || "新对话").slice(0, 40);
-  pendingFiles = []; $("input").value = ""; autoGrow(); busy = true; saveConvs(); renderAll();
+  const apiMessages = buildApiMessages(conv);
+  const assistant = { role: "assistant", content: "", display: "", thinking: "", tools: [], meta: "", streaming: true };
+  const assistantIndex = conv.messages.length;
+  conv.messages.push(assistant);
+  pendingFiles = []; $("input").value = ""; autoGrow(); busy = true; autoScroll = true; saveConvs(); renderAll();
+  startGeneration("正在连接模型…");
   try {
-    const response = await fetch("/api/ui/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, messages: buildApiMessages(conv), mode, workspaces, token, baseUrl: external.baseUrl, apiKey: external.apiKey, model: external.model, ollamaUrl: "http://127.0.0.1:11434/v1", ollamaModel: "xring-ai1.0:0.8b", max_tokens: 512, temperature: 0.7 }) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error?.message || "请求失败");
-    const result = data.result || {};
-    const approval = result.approval_required && result.approval_required.approval_id ? result.approval_required : null;
-    const display = approval ? (result.content || "我需要运行一个命令，请确认：") : (result.content || "");
-    const assistant = { role: "assistant", content: result.content || "", display, billing: result.billing, approval, tools: Array.isArray(result.tool_events) ? result.tool_events : [], meta: result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : "" };
-    conv.messages.push(assistant); busy = false; saveConvs(); renderAll();
-    if (result.billing) fetchUsage();
+    const response = await fetch("/api/ui/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, messages: apiMessages, mode, workspaces, token, baseUrl: external.baseUrl, apiKey: external.apiKey, model: external.model, ollamaUrl: "http://127.0.0.1:11434/v1", ollamaModel: "xring-ai1.0:0.8b", max_tokens: 512, temperature: 0.7, stream: true, think: showThinking }) });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error?.message || "请求失败");
+    }
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (!response.body || type.includes("application/json")) {
+      const data = await response.json().catch(() => ({}));
+      applyResult(assistant, data.result || {});
+    } else {
+      await readSse(response, assistant, conv, assistantIndex);
+    }
+    busy = false; saveConvs(); stopGeneration(); renderAll();
+    if (assistant.billing) fetchUsage();
   } catch (error) {
-    busy = false; conv.messages.push({ role: "assistant", content: "抱歉，请求失败：" + error.message, display: "抱歉，请求失败：" + error.message }); saveConvs(); renderAll();
+    assistant.streaming = false;
+    assistant.content = "抱歉，请求失败：" + error.message;
+    assistant.display = assistant.content;
+    busy = false; stopGeneration(); saveConvs(); renderAll();
   }
 }
 async function resolveApproval(id, allow) {
   if (busy) return;
   const conv = current();
-  busy = true; renderMessages();
+  busy = true; autoScroll = true; startGeneration("正在执行工具…"); renderMessages();
   try {
     const response = await fetch("/api/ui/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ approval_id: id, allow }) });
     const data = await response.json().catch(() => ({}));
@@ -592,9 +813,9 @@ async function resolveApproval(id, allow) {
     const result = data.result || {};
     const approval = result.approval_required && result.approval_required.approval_id ? result.approval_required : null;
     const target = conv.messages.find((m) => m.approval && m.approval.approval_id === id);
-    if (target) { target.content = result.content || target.content || ""; target.display = target.content; target.approval = approval; target.billing = result.billing; target.tools = result.tool_events || target.tools; target.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : ""; }
-    busy = false; saveConvs(); renderAll(); if (result.billing) fetchUsage();
-  } catch (error) { busy = false; toast(error.message); renderAll(); }
+    if (target) { target.content = result.content || target.content || ""; target.display = target.content; target.approval = approval; target.billing = result.billing; target.tools = result.tool_events || target.tools; target.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : ""; target.streaming = false; }
+    busy = false; stopGeneration(); saveConvs(); renderAll(); if (result.billing) fetchUsage();
+  } catch (error) { busy = false; stopGeneration(); toast(error.message); renderAll(); }
 }
 async function loadWorkspaces() {
   try {
@@ -668,8 +889,10 @@ $("input").addEventListener("input", autoGrow);
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); } });
 $("attachFile").onclick = () => { $("fileErr").classList.remove("on"); $("fileModal").classList.add("on"); setTimeout(() => $("filePath").focus(), 50); };
 $("addWorkspace").onclick = () => { $("workspaceErr").classList.remove("on"); $("workspaceModal").classList.add("on"); setTimeout(() => $("workspacePath").focus(), 50); };
-$("settingsBtn").onclick = () => { $("extBase").value = external.baseUrl || ""; $("extKey").value = external.apiKey || ""; $("extModel").value = external.model || ""; $("settingsModal").classList.add("on"); };
-$("saveSettings").onclick = () => { external = { baseUrl: $("extBase").value.trim(), apiKey: $("extKey").value.trim(), model: $("extModel").value.trim() }; localStorage.setItem(LS.ext, JSON.stringify(external)); $("settingsModal").classList.remove("on"); toast("设置已保存"); };
+$("settingsBtn").onclick = () => { $("extBase").value = external.baseUrl || ""; $("extKey").value = external.apiKey || ""; $("extModel").value = external.model || ""; $("showThinking").checked = !!showThinking; $("settingsModal").classList.add("on"); };
+$("saveSettings").onclick = () => { external = { baseUrl: $("extBase").value.trim(), apiKey: $("extKey").value.trim(), model: $("extModel").value.trim() }; localStorage.setItem(LS.ext, JSON.stringify(external)); showThinking = !!$("showThinking").checked; localStorage.setItem(LS.think, showThinking ? "1" : "0"); $("settingsModal").classList.remove("on"); toast("设置已保存"); };
+$("messages").addEventListener("scroll", () => { autoScroll = isNearBottom(); updateScrollButton(); });
+$("scrollBottom").onclick = () => { autoScroll = true; scrollToBottom(); updateScrollButton(); };
 $("modeSelect").onchange = (e) => { mode = e.target.value; localStorage.setItem(LS.mode, mode); renderSidebar(); };
 $("providerSelect").onchange = (e) => { provider = e.target.value; localStorage.setItem(LS.provider, provider); if (provider === "cloud" && !token) openAuth(); if (provider === "external" && !external.baseUrl) $("settingsModal").classList.add("on"); };
 $("modeSelect").value = mode; $("providerSelect").value = provider;

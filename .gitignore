@@ -1,5 +1,9 @@
 .venv/
-models/
+models/*
+!models/Modelfile.xring-ai
+!models/xring-ai-0.8b/
+models/xring-ai-0.8b/*
+!models/xring-ai-0.8b/Modelfile
 /data/
 *.whl
 *.whl.zip

@@ -383,6 +383,44 @@ async function upstreamChat(env, messages, options) {
   throw new Error("XAI upstream is not configured on this deployment");
 }
 
+function toolCallFromAny(data) {
+  if (Array.isArray(data) && data.length === 2 && typeof data[0] === "string" && data[1] && typeof data[1] === "object") return { name: data[0], args: data[1] };
+  if (!data || typeof data !== "object") return null;
+  const name = data.tool || data.name || (typeof data.type === "string" ? data.type : "");
+  if (!name) return null;
+  let args = data.args != null ? data.args : data.arguments != null ? data.arguments : data.parameters != null ? data.parameters : {};
+  if (typeof args === "string") {
+    try { args = JSON.parse(args); } catch (error) { args = {}; }
+  }
+  return { name: String(name), args: args && typeof args === "object" ? args : {} };
+}
+
+function extractJsonToolCalls(text) {
+  const value = String(text || "");
+  const calls = [];
+  let index = 0;
+  while (index < value.length) {
+    if (value[index] !== "{" && value[index] !== "[") { index += 1; continue; }
+    let depth = 0, inString = false, escaped = false, end = -1;
+    const open = value[index], close = open === "{" ? "}" : "]";
+    for (let j = index; j < value.length; j += 1) {
+      const ch = value[j];
+      if (inString) { if (escaped) escaped = false; else if (ch === "\\") escaped = true; else if (ch === '"') inString = false; }
+      else if (ch === '"') inString = true;
+      else if (ch === open) depth += 1;
+      else if (ch === close) { depth -= 1; if (depth === 0) { end = j + 1; break; } }
+    }
+    if (end > index) {
+      try {
+        const call = toolCallFromAny(JSON.parse(value.slice(index, end)));
+        if (call) { calls.push(call); index = end; continue; }
+      } catch (error) {}
+    }
+    index += 1;
+  }
+  return calls;
+}
+
 function openAiToolLoop(env, messages, options) {
   const working = messages.slice();
   const events = [];
@@ -392,7 +430,17 @@ function openAiToolLoop(env, messages, options) {
       last = await upstreamChat(env, working, { ...options, tools: round < 4 ? options.tools : [] });
       const message = last.choices && last.choices[0] && last.choices[0].message;
       if (!message) return last;
-      const calls = message.tool_calls || [];
+      let calls = message.tool_calls || [];
+      if (!calls.length && round < 4) {
+        const fallback = extractJsonToolCalls(message.content || "");
+        if (fallback.length) {
+          calls = fallback.map((call, index) => ({ id: "json_" + round + "_" + index, type: "function", function: { name: call.name, arguments: JSON.stringify(call.args || {}) } }));
+          if (message && typeof message === "object") {
+            message.tool_calls = calls;
+            message.content = "";
+          }
+        }
+      }
       if (!calls.length || round >= 4) {
         if (last && typeof last === "object") last.xai_tool_events = events;
         return last;

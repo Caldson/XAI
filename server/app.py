@@ -52,7 +52,7 @@ TOOL_PROMPT = """
 {"tool":"git-push","args":{"description":"..."}}
 {"tool":"git-fetch","args":{"description":"..."}}
 {"tool":"git-pull","args":{"description":"..."}}
-file-read 的 start_line/end_line 可选（1 开始；只给开始行则读到末尾，只给结束行则从第一行读起）。run-command 使用 PowerShell 执行；git 工具在当前工作区执行。收到工具结果后继续回答；不需要工具时直接回答用户。只有需要调用工具时才输出上述 JSON 调用；不要把文件列表、总结等最终回答写成 JSON，也不要把工具结果 JSON 直接当作回答，最终回答必须使用自然语言。当用户要求创建、修改、读取文件，运行命令或进行 git 操作时，必须先输出对应工具 JSON 并等待工具返回，不能只口头声称已完成。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。回答简洁，不要重复同一句话。
+file-read 的 start_line/end_line 可选（1 开始；只给开始行则读到末尾，只给结束行则从第一行读起）。run-command 使用 PowerShell 执行；git 工具在当前工作区执行。收到工具结果后继续回答；不需要工具时直接回答用户。只有需要调用工具时才输出上述 JSON 调用；不要把文件列表、总结等最终回答写成 JSON，也不要把工具结果 JSON 直接当作回答，最终回答必须使用自然语言。当用户要求创建、修改、读取文件，运行命令或进行 git 操作时，必须先输出对应工具 JSON 并等待工具返回，不能只口头声称已完成。尤其当用户询问“某个文件是否存在”“列出目录”“读取文件内容”时，第一轮必须只输出 list-dir 或 file-read 的 JSON，不能凭记忆直接回答；收到工具结果后再回答。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。回答简洁，不要重复同一句话。
 """.strip()
 
 
@@ -131,6 +131,9 @@ def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, te
         "temperature": temperature,
         "stream": False,
     }
+    if tools:
+        payload["tools"] = CLOUD_TOOL_SPECS
+        payload["tool_choice"] = "auto"
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -140,18 +143,83 @@ def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, te
     return json.loads(body)
 
 
+KNOWN_TOOL_NAMES = {normalize_tool_name((tool.get("function") or {}).get("name", "")) for tool in LOCAL_TOOL_SPECS}
+
+
+def tool_call_from_dict(data) -> tuple[str, dict] | None:
+    if not isinstance(data, dict):
+        return None
+    name = data.get("tool") or data.get("name")
+    if not name and data.get("type") in KNOWN_TOOL_NAMES:
+        name = data.get("type")
+    if not name:
+        return None
+    args = data.get("args")
+    if args is None:
+        args = data.get("arguments")
+    if args is None:
+        args = data.get("parameters")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except Exception:
+            args = {}
+    name = normalize_tool_name(str(name))
+    if name not in KNOWN_TOOL_NAMES:
+        return None
+    return name, args if isinstance(args, dict) else {}
+
+
+def tool_call_from_any(data):
+    call = tool_call_from_dict(data)
+    if call:
+        return call
+    if isinstance(data, (list, tuple)) and len(data) == 2 and isinstance(data[0], str) and isinstance(data[1], dict):
+        name = normalize_tool_name(data[0])
+        if name in KNOWN_TOOL_NAMES:
+            return name, data[1]
+    return None
+
+
+LOOSE_TOOL_RE = re.compile(r'\[tool\s*=\s*["\']?([A-Za-z0-9_-]+)["\']?\]\s*(?:args\s*:\s*)?(\{[^{}]*\})', re.S)
+
+
+def parse_loose_tool_call(text: str) -> tuple[str, dict] | None:
+    match = LOOSE_TOOL_RE.search(text or "")
+    if not match:
+        return None
+    name = normalize_tool_name(match.group(1))
+    if name not in KNOWN_TOOL_NAMES:
+        return None
+    raw = match.group(2)
+    args: dict = {}
+    for key in ("path", "query", "url", "command", "description", "message", "content", "start_line", "end_line", "max_chars"):
+        found = re.search(rf'{key}\s*:\s*"([^"]*)"', raw) or re.search(rf"{key}\s*:\s*'([^']*)'", raw)
+        if not found:
+            continue
+        value = found.group(1)
+        if key in ("start_line", "end_line", "max_chars"):
+            try:
+                value = int(value)
+            except Exception:
+                pass
+        args[key] = value
+    return name, args
+
+
 def extract_tool_call(text: str) -> tuple[str, dict] | None:
     decoder = json.JSONDecoder()
     for index, char in enumerate(text or ""):
-        if char != "{":
+        if char not in "{[":
             continue
         try:
             data, _end = decoder.raw_decode(text[index:])
         except Exception:
             continue
-        if isinstance(data, dict) and "tool" in data:
-            return str(data["tool"]), data.get("args") or {}
-    return None
+        call = tool_call_from_any(data)
+        if call:
+            return call
+    return parse_loose_tool_call(text)
 
 
 def humanize_json_reply(text: str) -> str:
@@ -167,7 +235,9 @@ def humanize_json_reply(text: str) -> str:
         data = json.loads(candidate)
     except Exception:
         return text
-    if isinstance(data, dict) and "tool" in data:
+    if isinstance(data, dict) and tool_call_from_any(data):
+        return text
+    if isinstance(data, list) and tool_call_from_any(data):
         return text
     if isinstance(data, dict):
         file_list = data.get("file-list") or data.get("files") or data.get("file_list") or data.get("entries")
@@ -251,7 +321,7 @@ def strip_tool_call_blocks(text: str) -> str:
             data = json.loads(inner)
         except Exception:
             return match.group(0)
-        if isinstance(data, dict) and "tool" in data:
+        if tool_call_from_any(data):
             return ""
         return match.group(0)
     raw = re.sub(r"```(?:json)?\s*([\s\S]*?)```", fence, raw, flags=re.I)
@@ -259,17 +329,19 @@ def strip_tool_call_blocks(text: str) -> str:
     out: list[str] = []
     index = 0
     while index < len(raw):
-        if raw[index] == "{":
+        if raw[index] in "{[":
             try:
                 data, end = decoder.raw_decode(raw[index:])
-                if isinstance(data, dict) and "tool" in data:
+                if tool_call_from_any(data):
                     index += end
                     continue
             except Exception:
                 pass
         out.append(raw[index])
         index += 1
-    return "".join(out).strip()
+    result = "".join(out).strip()
+    result = LOOSE_TOOL_RE.sub("", result).strip()
+    return result
 
 
 def clean_output(text: str) -> str:
@@ -400,41 +472,108 @@ def _request_approval(state: dict, description: str) -> dict:
     return {"approval_required": True, "approval_id": approval_id, "description": description}
 
 
-def _ollama_chat_fn(base_url: str, model: str):
-    def chat(working: list[dict], max_tokens: int, temperature: float) -> tuple[str, dict]:
+def _ollama_chat_fn(base_url: str, model: str, think: bool = False):
+    def chat(working: list[dict], max_tokens: int, temperature: float, on_delta=None) -> tuple[str, dict]:
         root = base_url.rstrip("/")
         if root.endswith("/v1"):
             root = root[:-3]
         payload = {
             "model": model,
             "messages": working,
-            "stream": False,
-            "think": False,
+            "stream": bool(on_delta),
+            "think": bool(think),
             "options": {"num_predict": max_tokens, "temperature": temperature},
         }
-        status, body = simple_web_fetch(root + "/api/chat", {"Content-Type": "application/json"}, json.dumps(payload).encode("utf-8"), "POST")
-        if status >= 400:
-            raise RuntimeError(body[:500])
-        data = json.loads(body)
-        message = data.get("message") or {}
-        usage = {
-            "prompt_tokens": int(data.get("prompt_eval_count") or 0),
-            "completion_tokens": int(data.get("eval_count") or 0),
-        }
-        return message.get("content") or "", usage
+        if on_delta is None:
+            status, body = simple_web_fetch(root + "/api/chat", {"Content-Type": "application/json"}, json.dumps(payload).encode("utf-8"), "POST")
+            if status >= 400:
+                raise RuntimeError(body[:500])
+            data = json.loads(body)
+            message = data.get("message") or {}
+            usage = {
+                "prompt_tokens": int(data.get("prompt_eval_count") or 0),
+                "completion_tokens": int(data.get("eval_count") or 0),
+            }
+            return message.get("content") or "", usage
+
+        request = urllib.request.Request(
+            root + "/api/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=600)
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(error.read().decode("utf-8", "replace")[:500]) from error
+        content_parts: list[str] = []
+        thinking_parts: list[str] = []
+        prompt_tokens = 0
+        completion_tokens = 0
+        with response:
+            for raw_line in response:
+                line = raw_line.decode("utf-8", "replace").strip()
+                if not line:
+                    continue
+                try:
+                    data = json.loads(line)
+                except Exception:
+                    continue
+                message = data.get("message") or {}
+                thinking = message.get("thinking")
+                if thinking:
+                    thinking_parts.append(str(thinking))
+                    on_delta("thinking", str(thinking))
+                content = message.get("content")
+                if content:
+                    content_parts.append(str(content))
+                    on_delta("content", str(content))
+                if data.get("done"):
+                    prompt_tokens = int(data.get("prompt_eval_count") or prompt_tokens)
+                    completion_tokens = int(data.get("eval_count") or completion_tokens)
+                    break
+        full = "".join(content_parts)
+        if not completion_tokens:
+            completion_tokens = len(full)
+        return full, {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
     return chat
 
 
-def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, events: list[dict] | None = None, chat_fn=None, chat_meta: dict | None = None) -> dict:
+def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, events: list[dict] | None = None, chat_fn=None, chat_meta: dict | None = None, on_delta=None, on_tool=None) -> dict:
     all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
     events = list(events or [])
     if chat_fn is None:
-        def chat_fn(w, mt, tp):
-            return ENGINE.chat(w, max_tokens=mt, temperature=tp)
+        def chat_fn(w, mt, tp, delta=None):
+            if delta is None:
+                return ENGINE.chat(w, max_tokens=mt, temperature=tp)
+            return ENGINE.chat_stream(w, max_tokens=mt, temperature=tp, on_delta=delta)
     chat_meta = chat_meta or {"kind": "local"}
     last_signature = None
     for round_index in range(start_round, 5):
-        text, step_usage = chat_fn(working, max_tokens, temperature)
+        turn = {"buffer": "", "emitted": False}
+
+        def delta_cb(kind: str, chunk: str) -> None:
+            if not on_delta or not chunk:
+                return
+            if kind == "thinking":
+                on_delta("thinking", chunk)
+                return
+            if kind != "content":
+                return
+            turn["buffer"] += chunk
+            if turn["emitted"]:
+                on_delta("content", chunk)
+                return
+            stripped = turn["buffer"].lstrip()
+            if not stripped or stripped.startswith("{"):
+                return
+            on_delta("content", turn["buffer"])
+            turn["emitted"] = True
+
+        try:
+            text, step_usage = chat_fn(working, max_tokens, temperature, delta_cb if on_delta else None)
+        except TypeError:
+            text, step_usage = chat_fn(working, max_tokens, temperature)
         all_usage["prompt_tokens"] += step_usage["prompt_tokens"]
         all_usage["completion_tokens"] += step_usage["completion_tokens"]
         call = extract_tool_call(text) if round_index < 4 else None
@@ -450,13 +589,20 @@ def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: fl
             fallback = summarize_tool_events(events)
             return {"content": fallback or clean_output(text) or "工具已执行，请查看上方结果。", "tool_calls": [], "usage": all_usage, "tool_log": working, "tool_events": events}
         last_signature = signature
+        if on_delta and turn["emitted"]:
+            on_delta("reset", "")
         if name in APPROVAL_TOOLS and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
             pending_event = make_tool_event(name, args, None, "pending")
+            if on_tool:
+                on_tool(pending_event)
             state = {"kind": "local", "working": working + [{"role": "assistant", "content": text}], "pending": {"name": name, "args": args, "text": text}, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "events": events, "chat": chat_meta}
             approval = _request_approval(state, _approval_summary(name, args))
             return {"content": "", "tool_calls": [], "usage": all_usage, "approval_required": approval, "tool_log": working, "tool_events": events + [pending_event]}
         result = execute(name, args, ctx)
-        events.append(make_tool_event(name, args, result))
+        event = make_tool_event(name, args, result)
+        events.append(event)
+        if on_tool:
+            on_tool(event)
         working.append({"role": "assistant", "content": text})
         working.append({"role": "user", "content": f"[工具 {name} 返回]\n{result}\n请基于以上结果回答用户。"})
     fallback = summarize_tool_events(events)
@@ -478,15 +624,27 @@ def _with_system_prompt(messages: list[dict], system_prompt: str) -> list[dict]:
     return [{"role": "system", "content": merged}] + rest
 
 
-def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
+def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True, on_delta=None, on_tool=None, think_prefix: str = "") -> dict:
     prompt = _tool_prompt(ctx) if use_tools else IDENTITY_PROMPT
-    return _local_step(_with_system_prompt(messages, prompt), ctx, max_tokens, temperature)
+    if think_prefix:
+        prompt = prompt + "\n\n你刚才的思考（仅供参考，不要输出这段思考）:\n" + think_prefix
+    if on_delta is None:
+        return _local_step(_with_system_prompt(messages, prompt), ctx, max_tokens, temperature)
+    def chat_fn(w, mt, tp, delta=None):
+        return ENGINE.chat_stream(w, max_tokens=mt, temperature=tp, on_delta=delta)
+    return _local_step(_with_system_prompt(messages, prompt), ctx, max_tokens, temperature, chat_fn=chat_fn, on_delta=on_delta, on_tool=on_tool)
 
 
-def ollama_chat(base_url: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
+def local_think(messages: list[dict], ctx: dict, on_delta=None, max_tokens: int = 64, temperature: float = 0.7) -> tuple[str, dict]:
+    """Generate a short visible thinking pass for the local model before answering."""
+    prompt = "你是 xring-ai1.0:0.8b（XAI）。本地服务可以访问用户工作区；可用工具包括 list-dir、file-read、file-write、run-command 等。请用简洁的中文先分析用户的问题、需要使用的工具和回答思路，控制在 60 字以内；只输出思考过程，不要给出最终答案。"
+    return ENGINE.chat_stream(_with_system_prompt(messages, prompt), max_tokens=max_tokens, temperature=temperature, on_delta=on_delta, enable_thinking=True, delta_kind="thinking")
+
+
+def ollama_chat(base_url: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float, think: bool = False, on_delta=None, on_tool=None) -> dict:
     working = _with_system_prompt(messages, _tool_prompt(ctx))
-    meta = {"kind": "ollama", "base_url": base_url, "model": model}
-    return _local_step(working, ctx, max_tokens, temperature, chat_fn=_ollama_chat_fn(base_url, model), chat_meta=meta)
+    meta = {"kind": "ollama", "base_url": base_url, "model": model, "think": bool(think)}
+    return _local_step(working, ctx, max_tokens, temperature, chat_fn=_ollama_chat_fn(base_url, model, think=think), chat_meta=meta, on_delta=on_delta, on_tool=on_tool)
 
 
 def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, model: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, use_tools: bool = True, events: list[dict] | None = None) -> dict:
@@ -577,6 +735,28 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
         events.append(event)
         working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
     return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"], state.get("use_tools", True), events)
+
+
+def ui_cloud_result(messages: list[dict], token: str, ctx: dict, max_tokens: int, temperature: float) -> dict:
+    cloud = call_cloud(messages, token, MODEL_ID, max_tokens, temperature, True)
+    choice = (cloud.get("choices") or [{}])[0].get("message") or {}
+    thinking = choice.get("reasoning_content") or choice.get("reasoning") or ""
+    return {
+        "content": choice.get("content") or "",
+        "tool_calls": choice.get("tool_calls") or [],
+        "usage": cloud.get("usage") or {},
+        "billing": cloud.get("xai_billing"),
+        "tool_events": cloud.get("xai_tool_events") or [],
+        "thinking": str(thinking or ""),
+    }
+
+
+def _pseudo_stream(emit, text: str, chunk_size: int = 8, delay: float = 0.012) -> None:
+    """Progressively reveal already-computed text for providers without token streaming."""
+    value = str(text or "")
+    for index in range(0, len(value), chunk_size):
+        emit({"type": "content", "delta": value[index:index + chunk_size]})
+        time.sleep(delay)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -766,39 +946,120 @@ class Handler(BaseHTTPRequestHandler):
             "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens, "total_tokens": prompt_tokens + completion_tokens},
         })
 
+    def _ui_provider_result(self, provider: str, body: dict, messages: list[dict], ctx: dict, max_tokens: int, temperature: float, on_delta=None, on_tool=None) -> dict:
+        token = str(body.get("token") or "")
+        if provider == "local":
+            return local_chat(messages, ctx, max_tokens, temperature, on_delta=on_delta, on_tool=on_tool)
+        if provider == "ollama":
+            base_url = str(body.get("ollamaUrl") or "http://127.0.0.1:11434/v1").rstrip("/")
+            model = str(body.get("ollamaModel") or "xring-ai1.0:0.8b")
+            return ollama_chat(base_url, model, messages, ctx, max_tokens, temperature, think=bool(body.get("think")), on_delta=on_delta, on_tool=on_tool)
+        if provider == "cloud":
+            return ui_cloud_result(messages, token, ctx, max_tokens, temperature)
+        return openai_external(str(body.get("baseUrl") or ""), str(body.get("apiKey") or ""), str(body.get("model") or "gpt-4o-mini"), messages, ctx, max_tokens, temperature)
+
     def _ui_chat(self, body: dict):
+        if body.get("stream"):
+            self._ui_chat_stream(body)
+            return
         provider = str(body.get("provider") or "local")
         messages = body.get("messages") or []
         max_tokens = int(body.get("max_tokens") or 512)
         temperature = float(body.get("temperature", 0.7))
-        token = str(body.get("token") or "")
         ctx = workspace_context(body)
         try:
-            if provider == "local":
-                result = local_chat(messages, ctx, max_tokens, temperature)
-            elif provider == "ollama":
-                base_url = str(body.get("ollamaUrl") or "http://127.0.0.1:11434/v1").rstrip("/")
-                model = str(body.get("ollamaModel") or "xring-ai1.0:0.8b")
-                result = ollama_chat(base_url, model, messages, ctx, max_tokens, temperature)
-            elif provider == "cloud":
-                cloud_body = {
-                    "model": MODEL_ID, "messages": messages, "max_tokens": max_tokens,
-                    "temperature": temperature, "stream": False,
-                    "tools": CLOUD_TOOL_SPECS, "tool_choice": "auto",
-                }
-                if ctx.get("approved"):
-                    cloud_body["approved"] = True
-                cloud = call_cloud(messages, token, MODEL_ID, max_tokens, temperature, True)
-                choice = (cloud.get("choices") or [{}])[0].get("message") or {}
-                result = {"content": choice.get("content") or "", "tool_calls": choice.get("tool_calls") or [], "usage": cloud.get("usage") or {}, "billing": cloud.get("xai_billing"), "tool_events": cloud.get("xai_tool_events") or []}
-            else:
-                result = openai_external(str(body.get("baseUrl") or ""), str(body.get("apiKey") or ""), str(body.get("model") or "gpt-4o-mini"), messages, ctx, max_tokens, temperature)
+            result = self._ui_provider_result(provider, body, messages, ctx, max_tokens, temperature)
         except Exception as error:
             self._json(502, {"error": {"message": str(error)}})
             return
         if isinstance(result, dict) and isinstance(result.get("content"), str):
             result["content"] = clean_output(result["content"])
         self._json(200, {"ok": True, "provider": provider, "mode": ctx["mode"], "workspaces": ctx["workspaces"], "result": result})
+
+    def _ui_chat_stream(self, body: dict):
+        provider = str(body.get("provider") or "local")
+        messages = body.get("messages") or []
+        max_tokens = int(body.get("max_tokens") or 512)
+        temperature = float(body.get("temperature", 0.7))
+        ctx = workspace_context(body)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        closed = False
+
+        def emit(event: dict) -> None:
+            nonlocal closed
+            if closed:
+                return
+            try:
+                self.wfile.write(("data: " + json.dumps(event, ensure_ascii=False) + "\n\n").encode("utf-8"))
+                self.wfile.flush()
+            except Exception:
+                closed = True
+
+        thinking_parts: list[str] = []
+
+        def on_delta(kind: str, delta: str) -> None:
+            if not delta:
+                return
+            if kind == "thinking":
+                thinking_parts.append(str(delta))
+                emit({"type": "thinking", "delta": str(delta)})
+            elif kind == "content":
+                emit({"type": "content", "delta": str(delta)})
+            elif kind == "reset":
+                emit({"type": "reset"})
+
+        def on_tool(event: dict) -> None:
+            emit({"type": "tool", "event": event})
+
+        try:
+            emit({"type": "start", "provider": provider, "mode": ctx["mode"], "workspaces": ctx["workspaces"]})
+            think_prefix = ""
+            think_usage = None
+            if provider == "local" and body.get("think"):
+                try:
+                    think_prefix, think_usage = local_think(messages, ctx, on_delta=on_delta, max_tokens=64, temperature=temperature)
+                except Exception as think_error:
+                    emit({"type": "thinking", "delta": "（思考阶段未完成：" + str(think_error)[:80] + "）"})
+            if provider == "local":
+                result = local_chat(messages, ctx, max_tokens, temperature, on_delta=on_delta, on_tool=on_tool, think_prefix="")
+                if think_usage and isinstance(result.get("usage"), dict):
+                    result["usage"]["prompt_tokens"] = int(result["usage"].get("prompt_tokens") or 0) + int(think_usage.get("prompt_tokens") or 0)
+                    result["usage"]["completion_tokens"] = int(result["usage"].get("completion_tokens") or 0) + int(think_usage.get("completion_tokens") or 0)
+            else:
+                result = self._ui_provider_result(provider, body, messages, ctx, max_tokens, temperature, on_delta=on_delta, on_tool=on_tool)
+            if isinstance(result, dict) and isinstance(result.get("content"), str):
+                result["content"] = clean_output(result["content"])
+            if provider in ("cloud", "external"):
+                tried = str(result.get("thinking") or "")
+                if tried and not thinking_parts:
+                    thinking_parts.append(tried)
+                    for index in range(0, len(tried), 8):
+                        emit({"type": "thinking", "delta": tried[index:index + 8]})
+                        time.sleep(0.01)
+                if result.get("content"):
+                    _pseudo_stream(emit, str(result["content"]))
+                for event in result.get("tool_events") or []:
+                    emit({"type": "tool", "event": event})
+            if result.get("approval_required"):
+                emit({"type": "approval", "approval": result["approval_required"]})
+            if thinking_parts:
+                result["thinking"] = "".join(thinking_parts)
+            emit({"type": "replace", "content": result.get("content", "")})
+            emit({"type": "done", "result": result})
+        except Exception as error:
+            emit({"type": "error", "message": str(error)})
+        emit({"type": "end"})
+        try:
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+        except Exception:
+            pass
+        self.close_connection = True
 
 
 def port_free(port: int) -> bool:

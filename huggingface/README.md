@@ -63,16 +63,16 @@ print(tokenizer.decode(output[0][inputs["input_ids"].shape[1]:], skip_special_to
 已发布到 Ollama：
 
 ```powershell
-ollama run minecraftcaldson/xring-ai1.0:0.8b --think=false
+ollama run minecraftcaldson/xring-ai1.0:0.8b
 ```
 
-Qwen3.5 默认会输出 thinking；如果不需要，可在 CLI 加 `--think=false`，或在 `/api/chat` 请求里传 `"think": false`。
+已发布 tag 使用非思考 Ollama 打包，默认直接回答，不需要 `--think=false`。如果你从本仓库下载的 `xring-ai-0.8b-q8_0.gguf`（保留 Qwen3.5 内嵌 thinking 模板）自行 `ollama create`，需要加 `--think=false`，或者用根仓库的 `model/make_ollama_gguf.py` 生成去掉内嵌模板的 `-ollama.gguf`，再配合 `models/Modelfile.xring-ai` 构建。
 
-或者本地从 GGUF 构建：
+或者本地从 GGUF 构建（本仓库的 GGUF 仍带内嵌 thinking 模板，运行时需 `--think=false`）：
 
 ```powershell
 ollama create xring-ai1.0:0.8b -f Modelfile
-ollama run xring-ai1.0:0.8b
+ollama run xring-ai1.0:0.8b --think=false
 ```
 
 ### llama.cpp
