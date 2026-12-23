@@ -1,4 +1,4 @@
-FROM ./xring-ai2.0-0.5b-q8_0.gguf
+FROM ../../models/xring2/xring-ai2.0-0.5b-q8_0.gguf
 
 PARAMETER temperature 0.6
 PARAMETER top_p 0.9

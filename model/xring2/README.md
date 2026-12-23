@@ -47,7 +47,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\model\xring2\export_gguf.p
 #      --outfile .\models\xring2\xring-ai2.0-0.8b-q8_0.gguf --outtype q8_0
 
 # 4. Optional local Ollama import (not published)
-cd models\xring2; ollama create xring-ai2.0:0.8b -f .\Modelfile.xring-ai2.0-0.8b; cd ..\..
+ollama create xring-ai2.0:0.8b -f model\xring2\Modelfile.xring-ai2.0-0.8b
+ollama create xring-ai2.0:0.5b -f model\xring2\Modelfile.xring-ai2.0-0.5b
 
 # 5. Test
 powershell -NoProfile -ExecutionPolicy Bypass -File .\model\xring2\run_tests.ps1 `
