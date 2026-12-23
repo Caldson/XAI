@@ -19,7 +19,7 @@
 - 微调：`model/train.py` 在 CPU 上对语言模型 Linear 层做 LoRA（rank 8、alpha 16）微调，使用 AdamW + 余弦学习率调度 + gradient checkpointing，随后合并 LoRA 导出 `models/xring-ai-0.8b`。
 - 训练过程写入 `training_log.jsonl`，导出元数据写入 `models/xring-ai-0.8b/xai_training_metadata.json`。
 - 云端 API 的模型服务与本地模型分开：本地/外接模型免费，云端调用 `xai.caldson.us.ci/v1/` 使用 VTX 计费。
-- 云端推理现在由 **Cloudflare Workers AI 自己运行**：基座 `@cf/mistral/mistral-7b-instruct-v0.2-lora` + 已上传到 Cloudflare 账户的中文 LoRA fine-tune `xring-ai-zh`（API 模型 ID 仍为 `xring-ai1.0:0.8b` 以保持兼容）。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此**本地 XAI Desktop 使用我们真实下载并微调的 Qwen3.5-0.8B**，云端使用 Cloudflare 托管的 Mistral-7B + LoRA。详见 [CLOUDFLARE.md](CLOUDFLARE.md)。
+- 云端推理优先使用**真实的 `xring-ai1.0:0.8b`**：本机 llama.cpp server 通过隧道暴露给 Cloudflare Worker，Worker 负责认证、VTX 计费、工具与协议转换；本机关机/上游不可用时自动回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + 中文 LoRA `xring-ai-zh`），响应里的 `xai_backend` 会标明 `upstream` 或 `workers-ai`。Cloudflare Workers AI 不接受任意完整权重，也不支持 Qwen3.5-0.8B 架构的 LoRA，因此真实模型目前依赖本机桥接；真正不依赖本机的托管方案（HF PRO Space / VPS）见 [cloud-model/README.md](cloud-model/README.md) 与 [docs/cloud-model-plan.md](docs/cloud-model-plan.md)。
 
 > 基础模型与训练数据体积较大，不直接提交进仓库。按下面步骤下载后可复现训练。
 
@@ -57,6 +57,15 @@ python model/download_data.py
 - Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>（完整 safetensors + Q8_0 GGUF）
 - GGUF 由 llama.cpp 从合并后的模型转换；Ollama 已发布，Hugging Face 上传由 `huggingface/upload.py` 完成。
 - 详细步骤见 [OLLAMA.md](OLLAMA.md) 和 [HUGGINGFACE.md](HUGGINGFACE.md)。
+
+## XRing 2.0 / Coder 1.0 实验线（可选）
+
+新增下一代模型的数据、训练脚本、四档配置与视觉原型，目录在 [`model/xring2/`](model/xring2/README.md)，完整说明见 [`docs/xring2-plan.md`](docs/xring2-plan.md)。
+
+- 分级数据：`basic` / `medium` / `most` / `coder`，共 27,692 条，覆盖中文 / English / 日本語，来源包括 Python 官方教程、MDN、CodeAlpaca、Amenokaku、alpaca-zh。
+- 基座映射：Qwen3.5 官方没有 0.5B / 1B 小模型，因此 `xring-ai2.0:0.5b` / `:0.8b` 用 Qwen3.5-0.8B（basic / medium 数据），`:1b` / `xring-ai-coder1.0` 用 Qwen3.5-2B（most / coder 数据）；产品名不是真实参数量，已在配置与文档中注明。
+- 本次实跑：`xring-ai2.0:0.5b`（basic 数据）与 `xring-ai2.0:0.8b`（medium 数据）各做了一轮 CPU LoRA 16 步 PoC，均未收敛、质量有限；`1b` / `coder` 目前以配置和数据为主（需 Qwen3.5-2B）。GGUF/模型文件在 `models/xring2/`（gitignored），本地 Ollama tag 已创建，未发布到 registry。
+- 视觉：Qwen3.5-0.8B 本身是多模态模型；用 `mmproj` GGUF + 文本 GGUF 已能通过 `llama-mtmd-cli` 读图（`models/xring2/mmproj-qwen3.5-0.8b.gguf`），但尚未接入 XAI Desktop/云端图片透传。
 
 ## 本地运行
 

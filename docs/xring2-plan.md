@@ -2,9 +2,10 @@
 
 > 调研/实施时间：2026-12-23（Asia/Shanghai）。范围：`task-4` 可选任务。
 > 没有改动 `xring-ai1.0:0.8b` 的现有资产，也没有改动 `model/train.py`、
-> `model/train_mistral_lora.py`、`server/`、`worker/`、`desktop/`、README、
-> 安装脚本等 Lead 负责的文件；没有训练/上传/发布到 HF 或 Ollama registry，
-> 没有 commit/push。新增内容全部在 `model/xring2/`、`models/xring2/` 和本文件。
+> `model/train_mistral_lora.py`、`server/`、`worker/`、`desktop/`、安装脚本等
+> Lead 负责的文件。新增内容全部在 `model/xring2/`、`models/xring2/` 和本文件；
+> README 只追加了实验线说明。未上传/发布到 HF 或 Ollama registry；
+> 模型权重与数据集未入库。
 
 ## 0. 结论速览
 
@@ -13,7 +14,7 @@
 | 分级多语言编程教程数据构建 | ✅ 已构建（150/150 文档页成功；27,692 行；en/zh/ja；Python/JS/HTML/CSS + SQL 代码题） | `model/xring2/build_dataset.py`、`model/xring2/data/`（gitignored）、`data/manifest.json` |
 | 四个目标模型的训练配置 | ✅ 全部写好 | `model/xring2/configs/{0.5b,0.8b,1b,coder}.json` |
 | LoRA 训练脚本 | ✅ 已实现并实跑 | `model/xring2/train_xring2.py` |
-| 至少一个小模型实跑 + GGUF | ✅ `xring-ai2.0:0.8b` CPU LoRA 16 步 + Q8_0 GGUF（细节见 §4） | `models/xring2/`（gitignored） |
+| 至少一个小模型实跑 + GGUF | ✅ `xring-ai2.0:0.5b` 与 `xring-ai2.0:0.8b` CPU LoRA 16 步 + Q8_0 GGUF（细节见 §4） | `models/xring2/`（gitignored） |
 | 测试 prompts | ✅ 10 条 zh/en/ja + 视觉 | `model/xring2/test_prompts.json`、`run_tests.ps1` |
 | 基础视觉能力 | ✅ 已打通（text GGUF + mmproj；实测正确描述截图） | `models/xring2/mmproj-qwen3.5-0.8b.gguf`、`model/xring2/vision/README.md` |
 | 2B 级（1b/coder）实跑 | ❌ 未训练：本机空闲内存不足，仅交付配置/脚本 | 见 §4、§6 |
@@ -208,8 +209,26 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
   日语、英文教程、视觉）+ `run_tests.ps1`。输出保存在
   `models/xring2/test-outputs/`（gitignored）；实测摘要见 §7。
 
-**未跑的档位**：0.5b（同基座，可复用脚本）、1b / coder（需 Qwen3.5-2B）只交付
-配置与数据，未训练。
+### 4.1 追加实跑：`xring-ai2.0:0.5b`
+
+在同一基座上又跑了一次 basic 档（同脚本、同 16 步预算）：
+
+```powershell
+.venv\Scripts\python.exe model\xring2\train_xring2.py --profile 0.5b `
+  --steps 16 --samples 256 --max-length 192 --grad-accum 4 --threads 8
+```
+
+- 数据：`xring2-basic.jsonl` 取 256 条 → **180 条可用**；LoRA 8/16，150 个目标层，
+  5,111,808 / 858,097,728 可训练（0.596%）。
+- 耗时 **332.5 s**（约 5.5 分钟）；loss 1.5582 → 0.7023 → … → **1.2313**，
+  同样**未收敛**。
+- 产物：`models/xring2/xring-ai2.0-0.5b/`（完整 HF 格式）与
+  `models/xring2/xring-ai2.0-0.5b-q8_0.gguf`（811,841,216 字节，Q8_0）；
+  `model/xring2/Modelfile.xring-ai2.0-0.5b`。
+- 本地 Ollama tag `xring-ai2.0:0.5b` 已创建（未发布）。单句身份问答可正常回答，
+  但**未做系统评测**；`0.5b` 是产品名，真实基座仍是 Qwen3.5-0.8B（basic 数据）。
+
+**未跑的档位**：1b / coder（需 Qwen3.5-2B）只交付配置与数据，未训练。
 
 ## 5. 基础视觉能力（Qwen3.5 + mmproj）
 
@@ -270,8 +289,8 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
    训练已占 ~3.8 GB。2B 需要至少约 8 GB+ 空闲（bf16 权重 4 GB + 激活/梯度），
    未冒险 OOM；建议在 16 GB+ 空闲或 GPU 上跑，或把 `--samples`/`--max-length`
    压低后分段训练。
-2. **0.5b 档未单独训练**：与 0.8b 同一基座，本次只训了 0.8b 一个 LoRA；
-   0.5b 的配置/数据已就绪，可复用同一脚本快速跑。
+2. **0.5b 与 0.8b 是同一基座的两个数据档位**：本次分别用 basic / medium 数据各跑了
+   16 步 LoRA，均未收敛；它们不是不同参数量的模型。
 3. **只在 CPU 上训了 16 步**：这是可运行性 PoC，loss 未收敛；输出质量未经
    系统评测，不要当作正式发布模型。metadata 如实记录 steps/samples/loss。
 4. **Magicoder 未纳入**：下载失败（见 §2.2）；不会绕过网络限制，已提供自动
@@ -281,10 +300,11 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
 6. **视觉**：`llama-mtmd-cli` 路径已实测；`llama-server --mmproj` 与云端
    Worker 图片透传未实现；Ollama 的 mmproj 打包未验证；0.8B 视觉质量粗糙，
    需要评测。详见 `model/xring2/vision/README.md`。
-7. **未做**：HF/Ollama 上传、commit/push、正式 benchmark、安全/偏见评估、
-   数据集公开许可 NOTICE 文件。
-8. **时间盒**：没有启动长训练；训练 0.8b 期间分给 8 线程以减小对必做任务的
-   影响；结束后应停止训练进程并回收内存（见 §7）。
+7. **未做**：HF/Ollama registry 上传、正式 benchmark、安全/偏见评估、
+   数据集公开许可 NOTICE 文件。本地 Ollama tag `xring-ai2.0:0.5b` 与
+   `xring-ai2.0:0.8b` 已创建。
+8. **时间盒**：没有启动长训练；两个 0.8B 基座训练各约 5.5–6.6 分钟（8 线程）；
+   结束后应停止训练进程并回收内存（见 §7）。
 
 ## 7. 产物清单与清理
 
@@ -294,9 +314,11 @@ mtp；共 150 层、5,111,808 可训练参数 ≈ 0.596%）；LoRA 用 fp32，�
 | --- | --- |
 | `models/xring2/xring-ai2.0-0.8b/` | 训练合并后的完整 HF 目录：`model.safetensors` 3,412,002,208 字节（约 3.4 GB）、`config.json`、`tokenizer.json`、`tokenizer_config.json`、`chat_template.jinja`、`generation_config.json`、`xring2_training_metadata.json`、`training_log.jsonl` |
 | `models/xring2/xring-ai2.0-0.8b-q8_0.gguf` | 811,841,216 字节（Q8_0，纯文本；与现有 `xring-ai-0.8b-q8_0.gguf` 同尺寸因为同基座/同量化，但权重不同）。可用 `\.tools\llama\llama-cli.exe` 加载 |
-| `models/xring2/mmproj-qwen3.5-0.8b.gguf` | 207,345,952 字节（视觉塔 mmproj；可配任意 Qwen3.5-0.8B 基座的文本 GGUF，包括现有 xring-ai1.0 和本次 0.8b） |
-| `model/xring2/Modelfile.xring-ai2.0-0.8b` | 本地 Ollama 导入模板；已本地创建 `xring-ai2.0:0.8b`（未发布到 registry） |
-| `models/xring2/{train-0.8b.log,gguf-0.8b-export.log,mmproj-convert.log}` | 实跑日志 |
+| `models/xring2/xring-ai2.0-0.5b/` | basic 档 16 步 LoRA 的完整 HF 目录（`model.safetensors` 3,412,002,208 字节、metadata、训练日志） |
+| `models/xring2/xring-ai2.0-0.5b-q8_0.gguf` | 811,841,216 字节（Q8_0，纯文本） |
+| `models/xring2/mmproj-qwen3.5-0.8b.gguf` | 207,345,952 字节（视觉塔 mmproj；可配任意 Qwen3.5-0.8B 基座的文本 GGUF，包括现有 xring-ai1.0 和本次 0.5b/0.8b） |
+| `model/xring2/Modelfile.xring-ai2.0-{0.5b,0.8b}` | 本地 Ollama 导入模板；已本地创建 `xring-ai2.0:0.5b` / `xring-ai2.0:0.8b`（未发布到 registry） |
+| `models/xring2/{train-0.5b.log,train-0.8b.log,gguf-0.5b-export.log,gguf-0.8b-export.log,mmproj-convert.log}` | 实跑日志 |
 | `models/xring2/test-outputs/*.txt` | 测试输出（gitignored） |
 | `model/xring2/data/manifest.json` | 数据源/许可/哈希/计数/页面清单（**不 gitignore**，可审计） |
 | `model/xring2/data/xring2-*.jsonl`、`data/raw/**` | 数据集与原始缓存（gitignored，约 50 MB JSONL + 缓存） |

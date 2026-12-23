@@ -79,9 +79,10 @@ Attribution/share-alike notes for CC-BY and CC-BY-SA sources are in
 
 ## Current artifacts (2026-12-23)
 
+- `models/xring2/xring-ai2.0-0.5b/` and `xring-ai2.0-0.5b-q8_0.gguf` — 16-step CPU LoRA PoC on the basic tier (180 examples, 332.5 s, final loss 1.2313), merged HF format (3,412,002,208 B) + Q8_0 GGUF (811,841,216 B).
 - `models/xring2/xring-ai2.0-0.8b/` — trained 16-step CPU LoRA PoC (Qwen3.5-0.8B + medium tier, 130 examples, fp32, 393.7 s), merged HF format, `model.safetensors` 3,412,002,208 bytes.
 - `models/xring2/xring-ai2.0-0.8b-q8_0.gguf` — 811,841,216-byte Q8_0 text GGUF.
 - `models/xring2/mmproj-qwen3.5-0.8b.gguf` — 207,345,952-byte vision projector (Qwen3.5-0.8B); tested with the existing xring-ai1.0 GGUF and with the new 0.8b GGUF.
-- `models/xring2/test-outputs/` — selected test outputs. **Honest status: the 16-step PoC did not produce reliable quality** (identity mirrors the system prompt, Python prime code is correct but no explanation, Japanese dedupe and SQL top-3 answers are wrong, HTML page is basic, vision is a terse caption). See `docs/xring2-plan.md` §7.2.
-- Local Ollama tag `xring-ai2.0:0.8b` created from the PoC GGUF (not published to the registry; `ollama run xring-ai2.0:0.8b --think=false`). 0.5b / 1b / coder have configs + data only (Qwen3.5-2B was not downloaded and not trained).
-- Nothing published to HF/Ollama registry; nothing committed/pushed.
+- `models/xring2/test-outputs/` — selected test outputs. **Honest status: the 16-step PoCs did not produce reliable quality** (identity mirrors the system prompt, Python prime code is correct but no explanation, Japanese dedupe and SQL top-3 answers are wrong, HTML page is basic, vision is a terse caption). See `docs/xring2-plan.md` §7.2.
+- Local Ollama tags `xring-ai2.0:0.5b` and `xring-ai2.0:0.8b` created from the PoC GGUFs (not published to the registry; `ollama run xring-ai2.0:0.8b --think=false`). 1b / coder have configs + data only (Qwen3.5-2B was not downloaded and not trained).
+- Nothing published to HF/Ollama registry. Scripts, configs, manifest and docs are committed in the XAI repo; model weights / datasets remain gitignored.

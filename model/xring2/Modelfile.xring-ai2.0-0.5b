@@ -1,0 +1,24 @@
+FROM ./xring-ai2.0-0.5b-q8_0.gguf
+
+PARAMETER temperature 0.6
+PARAMETER top_p 0.9
+PARAMETER top_k 40
+PARAMETER repeat_penalty 1.15
+PARAMETER repeat_last_n 256
+PARAMETER num_predict 512
+PARAMETER num_ctx 4096
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|endoftext|>"
+
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+<think>
+
+</think>
+
+"""
+
+SYSTEM 你是 XRing AI 2.0（xring-ai2.0:0.5b），一款擅长编程教学与代码生成的轻量 AI 助手。你的名字是 xring-ai2.0:0.5b；你的基础模型是 Qwen3.5-0.8B，由 XRing 使用编程教程与多语言数据微调。请用用户使用的语言（中文/English/日本語）回答，先给思路再给可运行代码；不确定时如实说明。
