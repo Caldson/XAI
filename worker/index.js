@@ -586,6 +586,7 @@ async function handleAnthropic(request, env) {
   if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
   const context = shouldInjectUsage(body.messages) ? await usageContext(env, account) : "";
   const converted = anthropicToOpenAI(body);
+  const inputChars = messageChars(converted.messages);
   converted.messages = prepareMessages(converted.messages, context);
   if (!converted.tools.length && env.XAI_TOOLS_DEFAULT !== "false") converted.tools = TOOL_SPECS;
   let result;
@@ -597,13 +598,13 @@ async function handleAnthropic(request, env) {
   const message = (result.choices && result.choices[0] && result.choices[0].message) || {};
   const content = message.content || "";
   const usage = result.usage || {};
-  const pricing = priceUsage(messageChars(converted.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak());
+  const pricing = priceUsage(inputChars, String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak());
   let billing = null;
   try { billing = await bill(token, pricing, env); } catch (error) { billing = { error: String(error.message || error) }; }
   await appendUsage(env, account.login, {
     at: Date.now(), model: body.model || MODEL_ID, prompt_tokens: Number(usage.prompt_tokens) || 0,
     completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: 0,
-    input_chars: messageChars(converted.messages), output_chars: String(content).length, cost_cents: pricing.charge_cents,
+    input_chars: inputChars, output_chars: String(content).length, cost_cents: pricing.charge_cents,
     peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error && !billing.skipped)
   });
   const blocks = [];
