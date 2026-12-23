@@ -104,6 +104,25 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
   - 完全（`full-access`）：任意路径读写；可运行命令
 - 左下角云端登录：登录 VTX 后可直接使用 `https://xai.caldson.us.ci/v1/`；未登录时可在 Vitual XRing 创建 API Key，粘贴到 Desktop 或控制台使用
 - 消费预算：显示 VTX 余额、今日消费、每日预算，支持设置每日/每周/每月预算
+- 工具调用可视化：AI 调用工具时在回答上方显示工具行，可展开「▽详情」：
+  - `写入 <路径> +N -M`（二进制显示「二进制」）
+  - `读取 <路径> <起-止>`（起止行可选；只给起始行读到末尾，只给结束行从第一行读起）
+  - `执行命令 <描述>（PowerShell）`
+  - `Git Commit` / `Git Push` / `Git Fetch` / `Git Pull`，详情列出本次操作的 commit 编号、名称、描述
+  - `搜索` / `获取网页` / `列出目录`
+
+工具参数：
+
+| 工具 | 参数 |
+| --- | --- |
+| `file-write` | `description`（描述）、`path`（文件路径）、`content`、`mode`（`write`/`append`） |
+| `file-read` | `path`、`start_line`（选填）、`end_line`（选填） |
+| `run-command` | `description`（描述）、`command`（命令，PowerShell 执行） |
+| `git-commit` | `description`、`message`（可选 `files`、`add_all`） |
+| `git-push` / `git-fetch` / `git-pull` | `description`（可选 `remote`、`branch`） |
+| `web-search` / `web-fetch` / `list-dir` | `query` / `url` / `path` |
+
+安全模式下 `run-command` 与 `git-commit` / `git-push` / `git-fetch` / `git-pull` 都需要用户确认；只读模式不可用。
 
 本地 / Ollama / 外部模型免费；云端 `xai.caldson.us.ci/v1/` 才扣 VTX。
 
@@ -113,6 +132,8 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
 - 控制台：`https://xai.caldson.us.ci/index.html`（Vitual XRing 的 `xai.html` 会直接跳转到此页面）
 - 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/撤销。
 - OpenAI Chat Completions、Anthropic Messages 均可用，支持内置 `web-search`、`web-fetch` 工具。
+- 云端模型：优先使用真实的 `xring-ai:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。响应里的 `xai_backend`（`upstream` / `workers-ai`）与 `GET /health` 会标明实际后端。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
+- 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`；稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。本机必须开机时才能提供真实模型；真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
 - 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 API 消费记录、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建 API Key；查看 API 文档；设置每日/每周/每月预算。
 - 云端模型会自动读取当前余额、今日/30 天/累计消费与预算，因此可以回答“我余额多少、预算用了多少”等问题。
 - 计费时段按 Asia/Shanghai：
@@ -129,6 +150,9 @@ model/      下载与训练脚本、训练日志
 server/     本地 OpenAI/Anthropic API、工具、计费、模型引擎
 desktop/    XAI Desktop（Electron + 本地 UI）
 worker/     Cloudflare Worker：云端 API、计费、用量、预算、API Key
+cloud-model/ 本机 llama.cpp + 隧道桥接真实模型到云端（启动/停止脚本）
+huggingface/ 模型卡、上传脚本、HF Space 文件（需 PRO）
+docs/       云模型调研、截图
 API-docs.*  API 文档
 ```
 

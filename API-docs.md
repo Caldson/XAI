@@ -5,7 +5,7 @@
 - 本地 Base URL：`http://127.0.0.1:4350/v1/`（备用端口：4372、5050、8080）
 - API 文档：`https://xai.caldson.us.ci/api-docs/`
 - 协议：OpenAI Chat Completions、Anthropic Messages
-- 云端推理：Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + LoRA `xring-ai-zh`）；本地推理：本仓库微调的 `Qwen3.5-0.8B`。API 模型 ID 统一为 `xring-ai:0.8b`。
+- 云端推理：优先使用真实的 `xring-ai:0.8b`（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（`@cf/mistral/mistral-7b-instruct-v0.2-lora` + LoRA `xring-ai-zh`）。响应中的 `xai_backend`（`upstream` / `workers-ai`）和 `GET /health` 会标明实际后端。本地推理：本仓库微调的 `Qwen3.5-0.8B`。API 模型 ID 统一为 `xring-ai:0.8b`。
 
 ## 认证
 
@@ -115,20 +115,24 @@ Anthropic 协议支持 Tools。响应为：
 XAI Desktop 本地 / 外部模型（工具始终启用）：
 
 - `web-search`、`web-fetch`
-- `file-read`、`file-write`、`list-dir`
-- `run-command`：在安全模式下需要用户在界面中确认后才会执行
+- `file-read`（`path`、可选 `start_line` / `end_line`）、`file-write`（`description`、`path`、`content`、可选 `mode`）、`list-dir`
+- `run-command`（`description`、`command`，使用 PowerShell 执行；安全模式下需要用户在界面中确认后才会执行）
+- `git-commit`（`description`、`message`，可选 `files` / `add_all`）
+- `git-push`、`git-fetch`、`git-pull`（`description`，可选 `remote` / `branch`；安全模式下需要确认）
+
+AI 调用工具时，Desktop 会在回答上方显示工具行：写入显示路径与 `+N -M`（二进制显示「二进制」）；读取显示路径与起止行（起止行可省略）；执行命令显示描述与 PowerShell 标记；Git 操作可在「▽详情」中查看本次提交/推送/拉取/获取的 commit 编号、名称、描述。
 
 Desktop 权限档位：
 
 | 档位 | 说明 |
 |---|---|
-| 只读（`read-only`） | 只能读取、搜索、获取网页；不能写文件，不能运行命令 |
-| 安全读写（`sandbox-workspace-access`） | 仅工作区读写；运行命令需要确认 |
-| 读写（`workspace-access`，默认） | 仅工作区读写；可运行命令 |
-| 安全完全（`sandbox-full-access`） | 任意路径读写；运行命令需要确认 |
-| 完全（`full-access`） | 任意路径读写；可运行命令 |
+| 只读（`read-only`） | 只能读取、搜索、获取网页；不能写文件，不能运行命令或 git 操作 |
+| 安全读写（`sandbox-workspace-access`） | 仅工作区读写；运行命令、git 提交/推送/拉取/获取需要确认 |
+| 读写（`workspace-access`，默认） | 仅工作区读写；可运行命令和 git 操作 |
+| 安全完全（`sandbox-full-access`） | 任意路径读写；运行命令、git 提交/推送/拉取/获取需要确认 |
+| 完全（`full-access`） | 任意路径读写；可运行命令和 git 操作 |
 
-XAI Desktop 支持引用本地文件、添加工作区文件夹、多会话与新对话；界面为浅色模式，不提供 Tools 开关（工具默认启用）。本地模型和外部模型免费；使用云端 `xai.caldson.us.ci/v1/` 需要登录 VTX 或粘贴 API Key。控制台中的消费预算功能仅作用于云端 API。
+XAI Desktop 支持引用本地文件、添加工作区文件夹、多会话与新对话、会话折叠在所属工作区下；界面为浅色模式，不提供 Tools 开关（工具默认启用）。本地模型和外部模型免费；使用云端 `xai.caldson.us.ci/v1/` 需要登录 VTX 或粘贴 API Key。控制台中的消费预算功能仅作用于云端 API。
 
 ## 能力
 

@@ -65,6 +65,21 @@ async function runTool(name, args) {
   return JSON.stringify({ error: "unknown tool " + name });
 }
 
+function makeToolEvent(name, args, result) {
+  const normalized = String(name || "").replace(/_/g, "-");
+  const event = { tool: normalized, status: "ok", description: String((args && args.description) || ""), args: args || {} };
+  let data = null;
+  try { data = JSON.parse(String(result || "")); } catch (error) { data = null; }
+  if (data && typeof data === "object") {
+    if (data.error) { event.status = "error"; event.error = String(data.error); }
+    if (normalized === "web-search") { event.query = String(data.query || (args && args.query) || ""); event.results = Array.isArray(data.results) ? data.results.slice(0, 10) : []; }
+    if (normalized === "web-fetch") { event.url = String(data.url || (args && args.url) || ""); event.output = String(data.text || "").slice(0, 4000); }
+  } else {
+    event.output = String(result || "").slice(0, 4000);
+  }
+  return event;
+}
+
 /* Shanghai peak/valley */
 function shanghaiParts(date = new Date()) {
   const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -322,18 +337,25 @@ async function handleApiKeyDelete(request, env, id) {
 
 async function upstreamChat(env, messages, options) {
   const tools = options.tools;
-  // 1) OpenAI-compatible upstream
+  // 1) OpenAI-compatible upstream (e.g. the xring-ai:0.8b Hugging Face Space running llama.cpp)
   const baseUrl = env.UPSTREAM_BASE_URL || (env.DEEPSEEK_API_KEY ? "https://api.deepseek.com/v1" : env.OPENAI_API_KEY ? "https://api.openai.com/v1" : "");
   const apiKey = env.UPSTREAM_API_KEY || env.DEEPSEEK_API_KEY || env.OPENAI_API_KEY || "";
   const model = env.UPSTREAM_MODEL || (env.DEEPSEEK_API_KEY ? "deepseek-chat" : env.OPENAI_API_KEY ? "gpt-4o-mini" : "");
   if (baseUrl && apiKey && model) {
-    const response = await fetch(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
-      body: JSON.stringify({ model, messages, max_tokens: options.max_tokens || 512, temperature: options.temperature ?? 0.7, tools: tools && tools.length ? tools : undefined, tool_choice: tools && tools.length ? "auto" : undefined, stream: false })
-    });
-    if (!response.ok) throw new Error("upstream " + response.status + ": " + (await response.text()).slice(0, 300));
-    return await response.json();
+    try {
+      const response = await fetch(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
+        body: JSON.stringify({ model, messages, max_tokens: options.max_tokens || 512, temperature: options.temperature ?? 0.7, tools: tools && tools.length ? tools : undefined, tool_choice: tools && tools.length ? "auto" : undefined, stream: false })
+      });
+      if (!response.ok) throw new Error("upstream " + response.status + ": " + (await response.text()).slice(0, 300));
+      const data = await response.json();
+      if (data && typeof data === "object") data.xai_backend = "upstream";
+      return data;
+    } catch (error) {
+      if (!env.AI) throw error;
+      console.error("XAI upstream failed, falling back to Workers AI: " + String(error && error.message || error).slice(0, 300));
+    }
   }
   // 2) Cloudflare Workers AI binding
   if (env.AI) {
@@ -342,13 +364,14 @@ async function upstreamChat(env, messages, options) {
     if (env.WORKERS_AI_LORA) aiInput.lora = env.WORKERS_AI_LORA;
     const result = await env.AI.run(aiModel, aiInput);
     const content = typeof result === "string" ? result : (result.response || (result.choices && result.choices[0] && result.choices[0].message && (result.choices[0].message.content || result.choices[0].message.reasoning)) || "");
-    return { choices: [{ message: { role: "assistant", content: String(content) }, finish_reason: "stop" }], usage: result.usage || {} };
+    return { choices: [{ message: { role: "assistant", content: String(content) }, finish_reason: "stop" }], usage: result.usage || {}, xai_backend: "workers-ai" };
   }
   throw new Error("XAI upstream is not configured on this deployment");
 }
 
 function openAiToolLoop(env, messages, options) {
   const working = messages.slice();
+  const events = [];
   return (async () => {
     let last;
     for (let round = 0; round <= 4; round += 1) {
@@ -356,16 +379,21 @@ function openAiToolLoop(env, messages, options) {
       const message = last.choices && last.choices[0] && last.choices[0].message;
       if (!message) return last;
       const calls = message.tool_calls || [];
-      if (!calls.length || round >= 4) return last;
+      if (!calls.length || round >= 4) {
+        if (last && typeof last === "object") last.xai_tool_events = events;
+        return last;
+      }
       working.push(message);
       for (const call of calls) {
         const fn = call.function || {};
         let args = {};
         try { args = JSON.parse(fn.arguments || "{}"); } catch (error) { args = {}; }
         const result = await runTool(fn.name, args);
+        events.push(makeToolEvent(fn.name, args, result));
         working.push({ role: "tool", tool_call_id: call.id, content: result });
       }
     }
+    if (last && typeof last === "object") last.xai_tool_events = events;
     return last;
   })();
 }
@@ -431,7 +459,7 @@ async function handleOpenAI(request, env) {
     const events = [
       `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model || MODEL_ID, choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }] })}\n\n`,
       `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model || MODEL_ID, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) } })}\n\n`,
-      `data: ${JSON.stringify({ id, object: "xai.billing", xai_billing: billing })}\n\n`,
+      `data: ${JSON.stringify({ id, object: "xai.billing", xai_billing: billing, xai_backend: result.xai_backend || "", xai_tool_events: result.xai_tool_events || [] })}\n\n`,
       "data: [DONE]\n\n"
     ].join("");
     return new Response(events, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
@@ -440,7 +468,9 @@ async function handleOpenAI(request, env) {
     id: "chatcmpl-" + crypto.randomUUID(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: body.model || MODEL_ID,
     choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
     usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) },
-    xai_billing: billing
+    xai_billing: billing,
+    xai_backend: result.xai_backend || "",
+    xai_tool_events: result.xai_tool_events || []
   });
 }
 
@@ -490,7 +520,9 @@ async function handleAnthropic(request, env) {
     id: "msg_" + crypto.randomUUID().replace(/-/g, ""), type: "message", role: "assistant", model: body.model || MODEL_ID,
     content: blocks, stop_reason: message.tool_calls && message.tool_calls.length ? "tool_use" : "end_turn", stop_sequence: null,
     usage: { input_tokens: Number(usage.prompt_tokens) || 0, output_tokens: Number(usage.completion_tokens) || 0 },
-    xai_billing: { ...pricing, billed: Boolean(billing && !billing.error), error: billing && billing.error ? billing.error : undefined }
+    xai_billing: { ...pricing, billed: Boolean(billing && !billing.error), error: billing && billing.error ? billing.error : undefined },
+    xai_backend: result.xai_backend || "",
+    xai_tool_events: result.xai_tool_events || []
   });
 }
 
@@ -500,7 +532,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token", "access-control-allow-methods": "GET, POST, OPTIONS" } });
     if (url.pathname === "/index.html" || url.pathname === "/") return new Response(dashboardHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/install.ps1") return new Response(installPs, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" } });
-    if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true });
+    if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: MODEL_ID, ok: true, backend: env.UPSTREAM_BASE_URL ? "upstream" : "workers-ai" });
     if (url.pathname === "/api-docs" || url.pathname === "/api-docs/") return new Response(docsHtml, { headers: { "content-type": "text/html; charset=utf-8", "access-control-allow-origin": "*" } });
     if (url.pathname === "/v1/models" && request.method === "GET") return json({ object: "list", data: [{ id: MODEL_ID, object: "model", owned_by: "xring", created: 0 }] });
     if (url.pathname === "/api/me/usage" && request.method === "GET") return await handleUsage(request, env);

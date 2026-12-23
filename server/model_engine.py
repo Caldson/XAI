@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -53,11 +54,13 @@ class LocalEngine:
                     do_sample=float(temperature or 0) > 0,
                     temperature=max(0.01, float(temperature or 0.7)),
                     top_p=0.9,
-                    repetition_penalty=1.05,
+                    top_k=40,
+                    repetition_penalty=1.15,
                     pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id,
                 )
             generated = output[0][prompt_tokens:]
             text = self.tokenizer.decode(generated, skip_special_tokens=True).strip()
+            text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.I)
             text = text.replace("<think>", "").replace("</think>", "").strip()
             return text, {"prompt_tokens": prompt_tokens, "completion_tokens": int(generated.shape[0])}
 

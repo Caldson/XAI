@@ -2,14 +2,29 @@
 
 ## 结论
 
-云端推理已经迁到 Cloudflare Workers AI 自己运行：
+`https://xai.caldson.us.ci/v1/` 现在**优先使用真实的 xring-ai:0.8b**（Qwen3.5-0.8B + LoRA，Q8_0 GGUF）：
+
+- 推理位置：本机 `llama.cpp` server（`127.0.0.1:8080`），经公网隧道暴露给 Cloudflare Worker
+- Worker：`worker/index.js` 负责 OpenAI / Anthropic 协议、VTX 认证与计费、内置 web 工具循环
+- 上游地址与 API Key 保存在 Worker secrets：`UPSTREAM_BASE_URL`、`UPSTREAM_API_KEY`
+- 上游不可达（本机关机、隧道断开、超时）时自动回退到 Workers AI，响应里的 `xai_backend` 会显示
+  `"upstream"` 或 `"workers-ai"`；`GET /health` 也会显示当前配置的后端
+- API 模型 ID 仍保持为 `xring-ai:0.8b`（客户端兼容）
+
+一键启动/停止本机桥接见 [cloud-model/README.md](cloud-model/README.md)。当前隧道是临时第三方地址
+（Worker secret 里，不进 Git）；加一条 DNS CNAME 后可切换到稳定的 Cloudflare Named Tunnel。
+**只要还走本机 llama.cpp，本机就必须开机。**
+
+## 降级：Workers AI（Cloudflare 自己运行）
+
+当 `UPSTREAM_BASE_URL` 未配置或上游失败时，Worker 使用 Cloudflare Workers AI：
 
 - 推理模型：`@cf/mistral/mistral-7b-instruct-v0.2-lora`
 - LoRA 适配器：`xring-ai-zh`（Cloudflare 账户内的 fine-tune）
 - 推理执行位置：Cloudflare Workers AI GPU 网络（Worker 只负责认证、计费、上下文和工具）
-- API 模型 ID 仍保持为 `xring-ai:0.8b`（客户端兼容）
+- 响应里的 `xai_backend` 为 `"workers-ai"`，这不是本地训练的 Qwen3.5-0.8B
 
-## 为什么不是直接上传 0.8B 权重
+### 为什么不能把 0.8B 权重直接放 Workers AI
 
 Cloudflare Workers AI 目前**不支持上传任意完整权重**。它只提供 LoRA 方式：
 
@@ -18,9 +33,22 @@ Cloudflare Workers AI 目前**不支持上传任意完整权重**。它只提供
 - 适配器文件 < 300MB，文件名必须为 `adapter_model.safetensors` + `adapter_config.json`
 - 不接受 Qwen3.5-0.8B 架构的 LoRA
 
-所以本地 XAI Desktop 继续使用我们真实下载并微调的 `Qwen3.5-0.8B`（`models/xring-ai-0.8b`）；云端改用 Cloudflare 实际托管的 `Mistral-7B-Instruct-v0.2 + xring-ai-zh LoRA`。
+所以本地 XAI Desktop 继续使用我们真实下载并微调的 `Qwen3.5-0.8B`（`models/xring-ai-0.8b`）；
+云端优先通过本机 llama.cpp 隧道提供同一个模型，失败时降级到 `Mistral-7B-Instruct-v0.2 + xring-ai-zh LoRA`。
 
 `xring-ai-zh` 来自公开的中文指令 LoRA 适配器（`svjack/DPO_Bactrian_X_ZH_RJ_EN_ORPO_Mistral7B_v2_inst_lora_small`，基座 `mistralai/Mistral-7B-Instruct-v0.2`），已按 Cloudflare 要求补上 `"model_type": "mistral"` 后上传。它**不是**用本次 `alpaca-zh` 训练出的 Qwen 适配器，特此说明。
+
+## 真正的云端托管（不依赖本机）
+
+当前账号的可行选项：
+
+- **Hugging Face Docker Space**：文件与部署脚本已就绪（`huggingface/space/`），但免费 `cpu-basic`
+  托管 Docker Space 需要 HF **PRO**（当前账号非 PRO，创建返回 402）；开 PRO 后
+  `python huggingface\space\deploy.py` 一条命令即可上线，不再依赖本机。
+- **Cloudflare Containers**：需要 Workers Paid；当前 free 计划不可用。
+- **VPS**：最稳的付费自托管方案，尚未配置。
+
+详细调研与命令见 [docs/cloud-model-plan.md](docs/cloud-model-plan.md)。
 
 ## Cloudflare 账户内的 fine-tune
 

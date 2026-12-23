@@ -31,3 +31,6 @@ hf_upload.log
 .oresp.json
 huggingface/__pycache__/
 .install-test/
+
+.tools/
+.tools_chat_template.jinja

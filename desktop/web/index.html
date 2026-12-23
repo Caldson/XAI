@@ -36,6 +36,55 @@ main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
 .attach{border:0;background:#f4f5f7;color:#4b5260;border-radius:8px;padding:7px 9px;font-size:12px}.attach:hover{background:#eceef2}.send{border:0;background:var(--accent);color:#fff;border-radius:9px;padding:8px 15px;font-weight:650;font-size:12.5px}.send:hover{background:#1d4ed8}.hint{font-size:10.5px;color:#9aa0ab;padding:7px 4px 0;display:flex;gap:7px;flex-wrap:wrap}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.32);display:none;align-items:center;justify-content:center;z-index:60}.modal.on{display:flex}.box{width:430px;max-width:92vw;max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,.25)}.box h3{margin:0 0 4px;font-size:16px}.box .desc{color:var(--muted);font-size:12px;line-height:1.65;margin:0 0 14px}.field{margin-top:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}.field input,.field select{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;outline:none}.field input:focus,.field select:focus{border-color:#93b4fb;box-shadow:0 0 0 3px #2563eb14}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;font-size:12.5px}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.danger{color:var(--red);border-color:#fecaca}.alert{font-size:12px;border-radius:9px;padding:8px 10px;margin-top:10px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;display:none}.alert.on{display:block}.fine{font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px}.fine a{color:var(--accent);text-decoration:none}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:80}#toast.on{opacity:1}
+.tools{white-space:normal;margin:0 0 9px;display:flex;flex-direction:column;gap:5px}.tools.no-answer{margin-bottom:0}
+.tool{border:1px solid #eef0f4;background:#fbfbfd;border-radius:9px;overflow:hidden}
+.tool-row{display:flex;align-items:center;gap:7px;padding:5px 7px 5px 9px;font-size:12px;line-height:1.5;min-width:0}.tool-row:hover{background:#f8f9fb}
+.tool-main{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden}
+.tool-name{flex:0 0 auto;font-weight:650;color:#2b3240;white-space:nowrap}
+.tool-path,.tool-query,.tool-url{flex:0 1 auto;min-width:0;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:11.5px;line-height:1.45;color:#1f2937;background:#f2f4f8;border:1px solid #e9ecf2;border-radius:5px;padding:1px 5px;vertical-align:bottom}
+.tool-cmd,.tool-desc{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3c4250}
+.tool-desc{color:var(--muted)}
+.tool-shell{flex:0 0 auto;color:#8a919e;font-size:11px;white-space:nowrap}
+.tool-stat{flex:0 0 auto;font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:11.5px;white-space:nowrap;color:var(--muted)}
+.tool-stat .add,.tool-field .add{color:var(--green)}.tool-stat .del,.tool-field .del{color:var(--red)}
+.tool-binary{color:var(--amber);font-size:11.5px}
+.tool-status{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:5px}
+.tool-badge{flex:0 0 auto;font-size:10.5px;line-height:1.5;padding:1px 6px;border-radius:6px;white-space:nowrap}
+.tool-badge.pending{color:var(--amber);background:#fffbeb;border:1px solid #fde68a}
+.tool-badge.denied{color:var(--muted);background:#f3f4f6;border:1px solid #e5e7eb}
+.tool-err{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--red);font-size:11.5px;max-width:200px}
+.tool-toggle{flex:0 0 auto;border:0;background:transparent;color:#8a919e;font-size:11px;line-height:1.5;padding:1px 4px;border-radius:5px;white-space:nowrap}
+.tool-toggle:hover{background:#eef1f6;color:var(--accent)}
+.tool-panel{border-top:1px solid #eef0f4;background:#fff;padding:7px 10px 8px;font-size:12px;line-height:1.55;color:#3c4250;white-space:normal}
+.tool-panel[hidden]{display:none}
+.tool-field{display:flex;gap:8px;padding:2px 0;min-width:0}
+.tool-key{flex:0 0 58px;color:#8a919e;font-size:11px;line-height:1.7;white-space:nowrap}
+.tool-val{flex:1;min-width:0;word-break:break-word}
+.tool-muted{color:#9aa0ab;font-size:11.5px}
+.tool-code{font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:11.5px;color:#1f2937;background:#f7f8fa;border:1px solid #eef0f4;border-radius:5px;padding:1px 5px}
+.tool-fullpath{word-break:break-all;white-space:pre-wrap;display:inline-block;max-width:100%}
+.tool-pre{margin:0;background:#f7f8fa;border:1px solid #eef0f4;border-radius:7px;padding:7px 9px;font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;color:#2b3240}
+.tool-cmd-pre{max-height:120px}
+.tool-pre.err{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+.tool-tag{display:inline-block;font-size:10.5px;color:var(--accent);background:var(--soft);border:1px solid #dbe6ff;border-radius:5px;padding:0 5px;margin-left:4px}
+.tool-commits{display:flex;flex-direction:column;gap:5px}
+.tool-commit{border:1px solid #eef0f4;background:#fbfbfd;border-radius:7px;padding:5px 8px}
+.tc-row{display:flex;gap:7px;line-height:1.55;min-width:0}
+.tc-key{flex:0 0 30px;color:#8a919e;font-size:11px}
+.tc-val{flex:1;min-width:0;word-break:break-word}
+.tc-body{white-space:pre-wrap}
+.tool-hash{font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:11.5px;color:#1f2937;background:#f2f4f8;border:1px solid #e9ecf2;border-radius:4px;padding:0 4px}
+.tool-results{display:flex;flex-direction:column;gap:6px}
+.tool-result{border-left:2px solid #e5e9f0;padding:1px 0 1px 7px}
+.tr-title{font-weight:600;font-size:11.5px;color:#1f2937;line-height:1.5}
+.tr-url{font-size:10.5px;color:var(--accent);word-break:break-all;line-height:1.45}
+.tr-snippet{font-size:11px;color:var(--muted);line-height:1.55;margin-top:1px}
+.tool-entries{display:flex;flex-direction:column;gap:1px;max-height:200px;overflow:auto}
+.tool-entry{display:flex;align-items:baseline;gap:5px;font-size:11.5px;line-height:1.65;min-width:0}
+.ent-type{flex:0 0 10px;color:#9aa0ab;font-size:10px}
+.ent-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3c4250}
+.ent-name.dir{font-weight:600;color:#1f2937}
+.ent-size{flex:0 0 auto;color:#9aa0ab;font-size:10.5px}
 @media(max-width:800px){.app{grid-template-columns:220px 1fr}.mode-wrap span{display:none}}
 </style>
 </head>
@@ -285,6 +334,173 @@ async function useApiKey(key) {
   provider = "cloud"; localStorage.setItem(LS.provider, provider);
   await fetchUsage(); renderSidebar(); renderAccount();
 }
+const TOOL_LABELS = { "file-write": "写入", "file-read": "读取", "run-command": "执行命令", "git-commit": "Git Commit", "git-push": "Git Push", "git-fetch": "Git Fetch", "git-pull": "Git Pull", "web-search": "搜索", "web-fetch": "获取网页", "list-dir": "列出目录" };
+const openTools = new Set();
+function toolArg(ev, key) { return ev && ev.args && typeof ev.args === "object" ? ev.args[key] : undefined; }
+function toolDesc(ev) { const d = ev && ev.description != null && ev.description !== "" ? ev.description : toolArg(ev, "description"); return d == null ? "" : String(d); }
+function toolPathShort(ev) { const p = ev && (ev.relative_path || ev.path); if (p) return String(p); const a = toolArg(ev, "path"); return a == null ? "" : String(a); }
+function toolPathFull(ev) { const p = ev && (ev.path || ev.relative_path); if (p) return String(p); const a = toolArg(ev, "path"); return a == null ? "" : String(a); }
+function toolCommand(ev) { const c = ev && ev.command != null && ev.command !== "" ? ev.command : toolArg(ev, "command"); return c == null ? "" : String(c); }
+function toolReadRange(ev) {
+  const lines = ev && ev.lines && typeof ev.lines === "object" ? ev.lines : null;
+  if (!lines) return "";
+  if (lines.binary || (ev && ev.binary)) return "二进制";
+  const hasStart = !!lines.has_start, hasEnd = !!lines.has_end;
+  if (!hasStart && !hasEnd) return "";
+  const start = hasStart ? (Number(lines.start) || 1) : 1;
+  const end = hasEnd ? (Number(lines.end) || Number(lines.total) || 0) : "末尾";
+  return start + "-" + end;
+}
+function toolDiffHtml(ev) {
+  const d = ev && ev.diff && typeof ev.diff === "object" ? ev.diff : null;
+  if ((d && d.binary) || (ev && ev.binary)) return '<span class="tool-stat"><span class="tool-binary">二进制</span></span>';
+  if (!d) return "";
+  return '<span class="tool-stat"><span class="add">+' + esc(Number(d.added) || 0) + '</span> <span class="del">-' + esc(Number(d.removed) || 0) + '</span></span>';
+}
+function toolRowMain(ev, name) {
+  const nameHtml = '<b class="tool-name">' + esc(TOOL_LABELS[name] || name || "工具") + '</b>';
+  const shortPath = toolPathShort(ev), fullPath = toolPathFull(ev) || shortPath;
+  const pathHtml = shortPath ? ' <code class="tool-path" title="' + esc(fullPath) + '">' + esc(shortPath) + '</code>' : "";
+  if (name === "file-write") return nameHtml + pathHtml + " " + toolDiffHtml(ev);
+  if (name === "file-read") { const range = toolReadRange(ev); return nameHtml + pathHtml + (range ? ' <span class="tool-stat">' + esc(range) + '</span>' : ""); }
+  if (name === "run-command") {
+    const desc = toolDesc(ev), cmd = toolCommand(ev);
+    const text = desc || cmd || "（未提供命令）";
+    const shell = ev && ev.shell ? String(ev.shell) : "powershell";
+    const shellLabel = shell.toLowerCase() === "powershell" ? "PowerShell" : shell;
+    return nameHtml + ' <span class="tool-cmd" title="' + esc(cmd || desc) + '">' + esc(text) + '</span><span class="tool-shell">（' + esc(shellLabel) + '）</span>';
+  }
+  if (name === "git-commit" || name === "git-push" || name === "git-fetch" || name === "git-pull") {
+    const desc = toolDesc(ev);
+    return nameHtml + (desc ? ' <span class="tool-desc" title="' + esc(desc) + '">' + esc(desc) + '</span>' : "");
+  }
+  if (name === "web-search") {
+    const query = ev.query != null && ev.query !== "" ? String(ev.query) : String(toolArg(ev, "query") || "");
+    return nameHtml + (query ? ' <code class="tool-query" title="' + esc(query) + '">' + esc(query) + '</code>' : "");
+  }
+  if (name === "web-fetch") {
+    const url = ev.url != null && ev.url !== "" ? String(ev.url) : String(toolArg(ev, "url") || "");
+    return nameHtml + (url ? ' <code class="tool-url" title="' + esc(url) + '">' + esc(url) + '</code>' : "");
+  }
+  if (name === "list-dir") return nameHtml + ' <code class="tool-path" title="' + esc(fullPath || ".") + '">' + esc(shortPath || ".") + '</code>';
+  const desc = toolDesc(ev);
+  return nameHtml + (desc ? ' <span class="tool-desc" title="' + esc(desc) + '">' + esc(desc) + '</span>' : "");
+}
+function toolFieldHtml(label, valueHtml) { return '<div class="tool-field"><span class="tool-key">' + esc(label) + '</span><div class="tool-val">' + valueHtml + '</div></div>'; }
+function toolPreHtml(text, cls) { return '<pre class="tool-pre' + (cls ? " " + cls : "") + '">' + esc(text) + '</pre>'; }
+function toolCodeHtml(text, cls) { return '<code class="tool-code' + (cls ? " " + cls : "") + '">' + esc(text) + '</code>'; }
+function toolSize(n) { if (n < 1024) return n + " B"; if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB"; return (n / 1024 / 1024).toFixed(1) + " MB"; }
+function toolCommitsHtml(commits) {
+  if (!Array.isArray(commits) || !commits.length) return '<span class="tool-muted">无</span>';
+  return '<div class="tool-commits">' + commits.map((item) => {
+    const c = item && typeof item === "object" ? item : {};
+    const hash = c.hash != null ? String(c.hash) : "", subject = c.subject != null ? String(c.subject) : "", body = c.body != null ? String(c.body) : "";
+    return '<div class="tool-commit">'
+      + '<div class="tc-row"><span class="tc-key">编号</span><div class="tc-val"><code class="tool-hash" title="' + esc(hash) + '">' + esc(hash.slice(0, 7)) + '</code></div></div>'
+      + '<div class="tc-row"><span class="tc-key">名称</span><div class="tc-val">' + (subject ? esc(subject) : '<span class="tool-muted">—</span>') + '</div></div>'
+      + '<div class="tc-row"><span class="tc-key">描述</span><div class="tc-val tc-body">' + (body ? esc(body) : '<span class="tool-muted">—</span>') + '</div></div>'
+      + '</div>';
+  }).join("") + '</div>';
+}
+function toolResultsHtml(results) {
+  const list = results.filter((item) => item && typeof item === "object" && (item.title || item.url || item.snippet)).slice(0, 10);
+  if (!list.length) return '<span class="tool-muted">无结果</span>';
+  return '<div class="tool-results">' + list.map((item) => {
+    const title = item.title != null ? String(item.title) : "", url = item.url != null ? String(item.url) : "", snippet = item.snippet != null ? String(item.snippet) : "";
+    return '<div class="tool-result">' + (title ? '<div class="tr-title">' + esc(title) + '</div>' : "") + (url ? '<div class="tr-url">' + esc(url) + '</div>' : "") + (snippet ? '<div class="tr-snippet">' + esc(snippet) + '</div>' : "") + '</div>';
+  }).join("") + '</div>';
+}
+function toolEntriesHtml(entries) {
+  const list = entries.filter((item) => item && typeof item === "object").slice(0, 200);
+  if (!list.length) return '<span class="tool-muted">空目录</span>';
+  return '<div class="tool-entries">' + list.map((item) => {
+    const isDir = item.type === "dir";
+    const name = item.name != null ? String(item.name) : "";
+    const size = !isDir && Number(item.size) > 0 ? toolSize(Number(item.size)) : "";
+    return '<div class="tool-entry"><span class="ent-type">' + (isDir ? "▸" : "·") + '</span><span class="ent-name' + (isDir ? " dir" : "") + '">' + esc(name) + '</span>' + (size ? '<span class="ent-size">' + esc(size) + '</span>' : "") + '</div>';
+  }).join("") + '</div>';
+}
+function toolDetailsHtml(ev, name) {
+  const parts = [];
+  const desc = toolDesc(ev);
+  if (desc) parts.push(toolFieldHtml("说明", esc(desc)));
+  const fullPath = toolPathFull(ev);
+  const err = ev.error != null && ev.error !== "" ? String(ev.error) : "";
+  const output = ev.output != null && ev.output !== "" ? String(ev.output) : "";
+  const content = ev.content != null && ev.content !== "" ? String(ev.content) : "";
+  const text = ev.text != null && ev.text !== "" ? String(ev.text) : "";
+  if (name === "file-write") {
+    if (fullPath) parts.push(toolFieldHtml("路径", toolCodeHtml(fullPath, "tool-fullpath")));
+    const d = ev.diff && typeof ev.diff === "object" ? ev.diff : null;
+    if (d) {
+      let stat = d.binary ? '<span class="tool-binary">二进制文件</span>' : '<span class="add">+' + esc(Number(d.added) || 0) + '</span> <span class="del">-' + esc(Number(d.removed) || 0) + '</span>';
+      if (d.created) stat += '<span class="tool-tag">新建</span>';
+      parts.push(toolFieldHtml("变更", stat));
+    } else if (ev.binary) parts.push(toolFieldHtml("变更", '<span class="tool-binary">二进制文件</span>'));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else if (name === "file-read") {
+    if (fullPath) parts.push(toolFieldHtml("路径", toolCodeHtml(fullPath, "tool-fullpath")));
+    const lines = ev.lines && typeof ev.lines === "object" ? ev.lines : null;
+    if (lines) {
+      if (lines.binary || ev.binary) parts.push(toolFieldHtml("范围", '<span class="tool-binary">二进制文件</span>'));
+      else if (Number(lines.total) > 0) parts.push(toolFieldHtml("范围", "第 " + esc(Number(lines.start) || 1) + "-" + esc(Number(lines.end) || 0) + " 行 / 共 " + esc(Number(lines.total)) + " 行"));
+      else parts.push(toolFieldHtml("范围", "空文件"));
+    }
+    if (content) parts.push(toolFieldHtml(ev.truncated ? "内容预览（已截断）" : "内容预览", toolPreHtml(content)));
+    else if (ev.binary || (lines && lines.binary)) parts.push(toolFieldHtml("内容预览", '<span class="tool-muted">二进制文件，无文本预览</span>'));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else if (name === "run-command") {
+    const cmd = toolCommand(ev);
+    if (cmd) parts.push(toolFieldHtml("命令", toolPreHtml(cmd, "tool-cmd-pre")));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else if (name === "git-commit" || name === "git-push" || name === "git-fetch" || name === "git-pull") {
+    if (ev.branch) parts.push(toolFieldHtml("分支", toolCodeHtml(String(ev.branch))));
+    if (ev.remote) parts.push(toolFieldHtml("远程", toolCodeHtml(String(ev.remote))));
+    parts.push(toolFieldHtml("提交", toolCommitsHtml(ev.commits)));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else if (name === "web-search") {
+    const query = ev.query != null && ev.query !== "" ? String(ev.query) : String(toolArg(ev, "query") || "");
+    if (query) parts.push(toolFieldHtml("搜索词", esc(query)));
+    if (Array.isArray(ev.results)) parts.push(toolFieldHtml("结果", toolResultsHtml(ev.results)));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else if (name === "web-fetch") {
+    const url = ev.url != null && ev.url !== "" ? String(ev.url) : String(toolArg(ev, "url") || "");
+    if (url) parts.push(toolFieldHtml("链接", toolCodeHtml(url, "tool-fullpath")));
+    const page = content || text;
+    if (page) parts.push(toolFieldHtml("内容", toolPreHtml(page)));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else if (name === "list-dir") {
+    parts.push(toolFieldHtml("目录", toolCodeHtml(fullPath || ".", "tool-fullpath")));
+    if (Array.isArray(ev.entries)) parts.push(toolFieldHtml("条目", toolEntriesHtml(ev.entries)));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  } else {
+    if (ev.args && typeof ev.args === "object" && Object.keys(ev.args).length) parts.push(toolFieldHtml("参数", toolPreHtml(JSON.stringify(ev.args, null, 2), "tool-cmd-pre")));
+    if (output) parts.push(toolFieldHtml("输出", toolPreHtml(output)));
+  }
+  if (err) parts.push(toolFieldHtml("错误", toolPreHtml(err, "err")));
+  return parts.length ? parts.join("") : '<span class="tool-muted">暂无更多详情</span>';
+}
+function renderTools(evs, convId, msgIndex, hasAnswer) {
+  const list = (evs || []).filter((ev) => ev && typeof ev === "object");
+  if (!list.length) return "";
+  let html = '<div class="tools' + (hasAnswer ? "" : " no-answer") + '">';
+  list.forEach((ev, index) => {
+    const name = String(ev.tool || "");
+    const key = convId + ":" + msgIndex + ":" + index;
+    const open = openTools.has(key);
+    const status = String(ev.status || "");
+    const err = ev.error != null && ev.error !== "" ? String(ev.error) : "";
+    let statusHtml = "";
+    if (status === "pending") statusHtml = '<span class="tool-badge pending">等待确认</span>';
+    else if (status === "denied") statusHtml = '<span class="tool-badge denied">已拒绝</span>';
+    else if (status === "error" || err) statusHtml = '<span class="tool-err" title="' + esc(err || "执行失败") + '">' + esc(err || "执行失败") + '</span>';
+    html += '<div class="tool' + (open ? " open" : "") + '"><div class="tool-row"><div class="tool-main">' + toolRowMain(ev, name) + '</div>'
+      + (statusHtml ? '<span class="tool-status">' + statusHtml + '</span>' : "")
+      + '<button class="tool-toggle" type="button" data-tool-toggle="' + esc(key) + '" aria-expanded="' + (open ? "true" : "false") + '">' + (open ? "△收起" : "▽详情") + '</button></div>'
+      + '<div class="tool-panel"' + (open ? "" : " hidden") + '>' + toolDetailsHtml(ev, name) + '</div></div>';
+  });
+  return html + '</div>';
+}
 function renderMessages() {
   const conv = current(); const area = $("messages");
   if (!conv || !conv.messages.length) {
@@ -293,22 +509,35 @@ function renderMessages() {
     return;
   }
   const thread = document.createElement("div"); thread.className = "thread";
-  for (const msg of conv.messages) {
+  conv.messages.forEach((msg, msgIndex) => {
     const div = document.createElement("div"); div.className = "msg " + msg.role;
     const files = (msg.files || []).map((f) => '<span class="file-chip" title="' + esc(f) + '">' + esc(f.split(/[\\/]/).pop() || f) + '</span>').join("");
-    let body = esc(msg.display || msg.content || "");
+    const answer = msg.display || msg.content || "";
+    const tools = msg.role === "assistant" && Array.isArray(msg.tools) && msg.tools.length ? renderTools(msg.tools, conv.id, msgIndex, !!answer) : "";
+    let body = tools + (answer ? esc(answer) : "");
     if (msg.approval) {
       const a = msg.approval;
-      body += '<div class="approval"><b>需要你的确认</b><div>' + esc(a.description || "运行命令") + '</div><code>' + esc(a.command || "") + '</code><div class="btns"><button class="allow" data-approve="' + esc(a.approval_id) + '">允许执行</button><button data-deny="' + esc(a.approval_id) + '">拒绝</button></div></div>';
+      body += '<div class="approval"><b>需要你的确认</b><div>' + esc(a.description || "运行命令") + '</div>' + (a.command ? '<code>' + esc(a.command) + '</code>' : "") + '<div class="btns"><button class="allow" data-approve="' + esc(a.approval_id) + '">允许执行</button><button data-deny="' + esc(a.approval_id) + '">拒绝</button></div></div>';
     }
     const billing = msg.billing ? '<div class="billing' + (msg.billing.error ? " err" : "") + '">' + (msg.billing.error ? "计费失败：" + esc(msg.billing.error) : "已计费 " + esc(msg.billing.charge || "") + " VTX · " + esc(msg.billing.title || "") + " · " + esc(msg.billing.description || "")) + '</div>' : "";
     div.innerHTML = '<div class="who">' + (msg.role === "user" ? "你" : "X") + '</div><div class="body">' + body + (files ? '<div class="files">' + files + '</div>' : "") + (msg.meta ? '<div class="meta">' + esc(msg.meta) + '</div>' : "") + billing + '</div>';
     thread.appendChild(div);
-  }
+  });
   if (busy) { const d = document.createElement("div"); d.className = "msg assistant"; d.innerHTML = '<div class="who">X</div><div class="body"><span class="typing">XAI 正在思考</span></div>'; thread.appendChild(d); }
   area.innerHTML = ""; area.appendChild(thread); area.scrollTop = area.scrollHeight;
   area.querySelectorAll("[data-approve]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.approve, true));
   area.querySelectorAll("[data-deny]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.deny, false));
+  area.querySelectorAll("[data-tool-toggle]").forEach((btn) => btn.onclick = () => {
+    const key = btn.dataset.toolToggle;
+    const tool = btn.closest(".tool"); if (!tool) return;
+    const panel = tool.querySelector(".tool-panel"); if (!panel) return;
+    const open = panel.hidden;
+    panel.hidden = !open;
+    tool.classList.toggle("open", open);
+    if (open) openTools.add(key); else openTools.delete(key);
+    btn.textContent = open ? "△收起" : "▽详情";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
 }
 function renderChips() {
   const box = $("chips"); box.innerHTML = "";
@@ -345,7 +574,7 @@ async function sendMessage() {
     const result = data.result || {};
     const approval = result.approval_required && result.approval_required.approval_id ? result.approval_required : null;
     const display = approval ? (result.content || "我需要运行一个命令，请确认：") : (result.content || "");
-    const assistant = { role: "assistant", content: result.content || "", display, billing: result.billing, approval, meta: result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : "" };
+    const assistant = { role: "assistant", content: result.content || "", display, billing: result.billing, approval, tools: Array.isArray(result.tool_events) ? result.tool_events : [], meta: result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : "" };
     conv.messages.push(assistant); busy = false; saveConvs(); renderAll();
     if (result.billing) fetchUsage();
   } catch (error) {
@@ -363,7 +592,7 @@ async function resolveApproval(id, allow) {
     const result = data.result || {};
     const approval = result.approval_required && result.approval_required.approval_id ? result.approval_required : null;
     const target = conv.messages.find((m) => m.approval && m.approval.approval_id === id);
-    if (target) { target.content = result.content || target.content || ""; target.display = target.content; target.approval = approval; target.billing = result.billing; target.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : ""; }
+    if (target) { target.content = result.content || target.content || ""; target.display = target.content; target.approval = approval; target.billing = result.billing; target.tools = result.tool_events || target.tools; target.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : ""; }
     busy = false; saveConvs(); renderAll(); if (result.billing) fetchUsage();
   } catch (error) { busy = false; toast(error.message); renderAll(); }
 }

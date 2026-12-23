@@ -29,7 +29,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR / "server"))
 from model_engine import LocalEngine  # noqa: E402
 from pricing import calculate, period_name  # noqa: E402
-from tools import ALLOWED_BY_MODE, CLOUD_TOOL_SPECS, DEFAULT_WORKSPACE, LOCAL_TOOL_SPECS, MODE_CONFIRM_COMMAND, VALID_MODES, execute  # noqa: E402
+from tools import ALLOWED_BY_MODE, APPROVAL_TOOLS, CLOUD_TOOL_SPECS, DEFAULT_WORKSPACE, GIT_TOOLS, LOCAL_TOOL_SPECS, MODE_CONFIRM_COMMAND, VALID_MODES, execute, normalize_tool_name  # noqa: E402
 
 XAI_CLOUD = os.environ.get("XAI_CLOUD_URL", "https://xai.caldson.us.ci")
 VTX_API = os.environ.get("VTX_API", "https://xsmmc.caldson.us.ci/api")
@@ -38,17 +38,21 @@ ENGINE = LocalEngine()
 PENDING: dict[str, dict] = {}
 WORKSPACE_FILE = BASE_DIR / "workspace" / ".xai_workspaces.json"
 
-IDENTITY_PROMPT = "你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b；不要自称 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题。"
+IDENTITY_PROMPT = "你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b；不要自称 Qwen、通义千问、阿里云或其他模型。请用简洁、准确的中文回答用户问题；不要重复同一句话；不确定时直接说明不知道。"
 
 TOOL_PROMPT = """
 你是 xring-ai:0.8b（XAI），由 XRing 开发的 AI 助手。你的名字是 xring-ai:0.8b，不是 Qwen、通义千问、阿里云或其他模型。工具默认全部启用。需要调用工具时，只输出一个 JSON 对象，不要输出其他文字：
 {"tool":"web-search","args":{"query":"..."}}
 {"tool":"web-fetch","args":{"url":"..."}}
-{"tool":"file-read","args":{"path":"..."}}
-{"tool":"file-write","args":{"path":"...","content":"...","mode":"write"}}
+{"tool":"file-read","args":{"path":"...","start_line":1,"end_line":50}}
+{"tool":"file-write","args":{"description":"...","path":"...","content":"...","mode":"write"}}
 {"tool":"list-dir","args":{"path":"..."}}
-{"tool":"run-command","args":{"command":"..."}}
-收到工具结果后继续回答；不需要工具时直接回答用户。只有需要调用工具时才输出上述 JSON 调用；不要把文件列表、总结等最终回答写成 JSON，也不要把工具结果 JSON 直接当作回答，最终回答必须使用自然语言。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。
+{"tool":"run-command","args":{"description":"...","command":"..."}}
+{"tool":"git-commit","args":{"description":"...","message":"..."}}
+{"tool":"git-push","args":{"description":"..."}}
+{"tool":"git-fetch","args":{"description":"..."}}
+{"tool":"git-pull","args":{"description":"..."}}
+file-read 的 start_line/end_line 可选（1 开始；只给开始行则读到末尾，只给结束行则从第一行读起）。run-command 使用 PowerShell 执行；git 工具在当前工作区执行。收到工具结果后继续回答；不需要工具时直接回答用户。只有需要调用工具时才输出上述 JSON 调用；不要把文件列表、总结等最终回答写成 JSON，也不要把工具结果 JSON 直接当作回答，最终回答必须使用自然语言。当用户要求创建、修改、读取文件，运行命令或进行 git 操作时，必须先输出对应工具 JSON 并等待工具返回，不能只口头声称已完成。相对路径基于第一个工作区；写文件前先读取；运行命令只在允许的模式下可用。回答简洁，不要重复同一句话。
 """.strip()
 
 
@@ -195,10 +199,195 @@ def humanize_json_reply(text: str) -> str:
     return text
 
 
+def _dedupe_segment(segment: str) -> str:
+    """Cut off degenerate repetition loops produced by small models."""
+    lines = segment.splitlines()
+    seen: dict[str, int] = {}
+    kept: list[str] = []
+    for line in lines:
+        key = re.sub(r"\s+", "", line)
+        if len(key) >= 8:
+            recent = [re.sub(r"\s+", "", item) for item in kept[-4:]]
+            if key in recent or seen.get(key, 0) >= 2:
+                break
+        if key:
+            seen[key] = seen.get(key, 0) + 1
+        kept.append(line)
+    text = "\n".join(kept)
+    pieces = re.findall(r"[^。！？!?\n]+[。！？!?]?", text)
+    out: list[str] = []
+    seen_sentences: set[str] = set()
+    for piece in pieces:
+        key = re.sub(r"\s+", "", piece)
+        if len(key) >= 12 and key in seen_sentences:
+            break
+        if key:
+            seen_sentences.add(key)
+        out.append(piece)
+    return "".join(out)
+
+
+def clean_degenerate_output(text: str) -> str:
+    raw = str(text or "").strip()
+    if not raw:
+        return raw
+    parts = re.split(r"(```[\s\S]*?```)", raw)
+    cleaned = []
+    for part in parts:
+        if part.startswith("```"):
+            cleaned.append(part)
+        else:
+            cleaned.append(_dedupe_segment(part))
+    result = "".join(cleaned).strip()
+    return result or raw
+
+
+def strip_tool_call_blocks(text: str) -> str:
+    """Remove tool-call JSON (raw or fenced) from a final answer."""
+    raw = str(text or "")
+    def fence(match):
+        inner = (match.group(1) or "").strip()
+        try:
+            data = json.loads(inner)
+        except Exception:
+            return match.group(0)
+        if isinstance(data, dict) and "tool" in data:
+            return ""
+        return match.group(0)
+    raw = re.sub(r"```(?:json)?\s*([\s\S]*?)```", fence, raw, flags=re.I)
+    decoder = json.JSONDecoder()
+    out: list[str] = []
+    index = 0
+    while index < len(raw):
+        if raw[index] == "{":
+            try:
+                data, end = decoder.raw_decode(raw[index:])
+                if isinstance(data, dict) and "tool" in data:
+                    index += end
+                    continue
+            except Exception:
+                pass
+        out.append(raw[index])
+        index += 1
+    return "".join(out).strip()
+
+
+def clean_output(text: str) -> str:
+    raw = re.sub(r"<think>[\s\S]*?</think>", "", str(text or ""), flags=re.I)
+    raw = strip_tool_call_blocks(raw)
+    return humanize_json_reply(clean_degenerate_output(raw))
+
+
+def summarize_tool_events(events: list[dict]) -> str:
+    """Last-resort readable answer built from tool results when the small model fails to summarize."""
+    chunks: list[str] = []
+    for event in events or []:
+        tool = event.get("tool")
+        if tool == "file-read" and event.get("content"):
+            chunks.append(str(event["content"]))
+        elif tool == "run-command" and event.get("output"):
+            chunks.append("命令输出：\n" + str(event["output"]))
+        elif tool == "file-write":
+            target = event.get("relative_path") or event.get("path") or ""
+            diff = event.get("diff") or {}
+            stat = "二进制" if diff.get("binary") else f"+{diff.get('added', 0)} -{diff.get('removed', 0)}"
+            chunks.append(f"已写入 {target}（{stat}）")
+        elif tool == "list-dir" and isinstance(event.get("entries"), list):
+            names = [str(item.get("name", "")) for item in event["entries"] if isinstance(item, dict)]
+            chunks.append("目录内容：\n" + "\n".join(f"- {name}" for name in names[:50]))
+        elif tool in GIT_TOOLS and event.get("commits"):
+            lines = [f"- {c.get('hash', '')[:7]} {c.get('subject', '')}" for c in event["commits"] if isinstance(c, dict)]
+            chunks.append("\n".join(lines))
+        elif tool == "web-search" and isinstance(event.get("results"), list):
+            lines = [f"- {item.get('title', '')} {item.get('url', '')}" for item in event["results"][:6] if isinstance(item, dict)]
+            chunks.append("搜索结果：\n" + "\n".join(lines))
+        elif event.get("error"):
+            chunks.append("工具错误：" + str(event["error"]))
+    return "\n\n".join(chunk for chunk in chunks if chunk).strip()
+
+
+TOOL_LABELS = {
+    "run-command": "运行命令", "git-commit": "Git Commit", "git-push": "Git Push",
+    "git-fetch": "Git Fetch", "git-pull": "Git Pull", "file-write": "写入文件",
+    "file-read": "读取文件",
+}
+
+
+def _approval_summary(tool: str, args: dict) -> str:
+    label = TOOL_LABELS.get(tool, tool)
+    if tool == "run-command":
+        detail = args.get("description") or args.get("command") or ""
+    elif tool == "git-commit":
+        detail = args.get("message") or args.get("description") or ""
+    else:
+        detail = args.get("description") or ""
+    return label + ("：" + str(detail) if detail else "")
+
+
+def make_tool_event(tool: str, args: dict, result, status: str = "ok") -> dict:
+    name = normalize_tool_name(tool)
+    args = args if isinstance(args, dict) else {}
+    event: dict = {"tool": name, "status": status, "description": str(args.get("description") or ""), "args": args}
+    data = None
+    if isinstance(result, dict):
+        data = result
+    elif isinstance(result, str):
+        try:
+            data = json.loads(result)
+        except Exception:
+            data = None
+    if isinstance(data, dict):
+        if data.get("error"):
+            event["error"] = str(data["error"])
+            event["status"] = "error"
+        if data.get("ok") is False and not event.get("error"):
+            event["error"] = str(data.get("message") or data.get("output") or "工具执行失败")
+            event["status"] = "error"
+        if data.get("output"):
+            event["output"] = str(data["output"])[:8000]
+        for key in ("path", "relative_path", "command", "shell", "description", "query", "url", "branch", "remote", "returncode", "duration_ms"):
+            if data.get(key) not in (None, "") and key not in event:
+                event[key] = data[key]
+        if data.get("results") is not None:
+            event["results"] = data["results"][:10] if isinstance(data["results"], list) else data["results"]
+        if data.get("entries") is not None:
+            event["entries"] = data["entries"][:60] if isinstance(data["entries"], list) else data["entries"]
+        if name == "web-fetch" and data.get("text"):
+            event["content"] = str(data["text"])[:4000]
+        if name == "file-write":
+            event["diff"] = {"added": int(data.get("added") or 0), "removed": int(data.get("removed") or 0), "binary": bool(data.get("binary")), "created": bool(data.get("created"))}
+        if name == "file-read":
+            event["lines"] = {"start": int(data.get("start_line") or 0), "end": int(data.get("end_line") or 0), "total": int(data.get("total_lines") or 0), "has_start": bool(data.get("has_start")), "has_end": bool(data.get("has_end")), "binary": bool(data.get("binary"))}
+            if data.get("binary"):
+                event["binary"] = True
+            if data.get("truncated"):
+                event["truncated"] = True
+            event["content"] = str(data.get("content") or "")[:2000]
+        if name in GIT_TOOLS:
+            event["commits"] = data.get("commits") or []
+            if data.get("branch"):
+                event["branch"] = str(data["branch"])
+            if data.get("remote"):
+                event["remote"] = str(data["remote"])
+    elif isinstance(result, str) and result.strip():
+        event["output"] = result[:8000]
+    if not event.get("path") and args.get("path"):
+        event["path"] = str(args["path"])
+    if not event.get("command") and args.get("command"):
+        event["command"] = str(args["command"])
+    if name == "web-search" and not event.get("query"):
+        event["query"] = str(args.get("query") or "")
+    if name == "web-fetch" and not event.get("url"):
+        event["url"] = str(args.get("url") or "")
+    if name == "list-dir" and not event.get("path"):
+        event["path"] = str(args.get("path") or ".")
+    return event
+
+
 def _tool_prompt(ctx: dict) -> str:
     mode = ctx["mode"]
     allowed = sorted(ALLOWED_BY_MODE.get(mode, []))
-    confirm = "；运行命令需要用户确认" if mode in MODE_CONFIRM_COMMAND else ""
+    confirm = "；运行命令和 git 操作需要用户确认" if mode in MODE_CONFIRM_COMMAND else ""
     return TOOL_PROMPT + "\n当前权限模式：" + mode + "。可用工具：" + "、".join(allowed) + confirm + "。工作区：" + "；".join(ctx["workspaces"]) + "。只读模式下不要尝试写文件或运行命令。"
 
 
@@ -211,28 +400,52 @@ def _request_approval(state: dict, description: str) -> dict:
     return {"approval_required": True, "approval_id": approval_id, "description": description}
 
 
-def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None) -> dict:
+def _ollama_chat_fn(base_url: str, model: str):
+    def chat(working: list[dict], max_tokens: int, temperature: float) -> tuple[str, dict]:
+        payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature, "stream": False}
+        data = call_openai(base_url, "ollama", payload)
+        message = ((data.get("choices") or [{}])[0].get("message") or {})
+        usage = data.get("usage") or {}
+        return message.get("content") or "", {"prompt_tokens": int(usage.get("prompt_tokens") or 0), "completion_tokens": int(usage.get("completion_tokens") or 0)}
+    return chat
+
+
+def _local_step(working: list[dict], ctx: dict, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, events: list[dict] | None = None, chat_fn=None, chat_meta: dict | None = None) -> dict:
     all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
+    events = list(events or [])
+    if chat_fn is None:
+        def chat_fn(w, mt, tp):
+            return ENGINE.chat(w, max_tokens=mt, temperature=tp)
+    chat_meta = chat_meta or {"kind": "local"}
+    last_signature = None
     for round_index in range(start_round, 5):
-        text, step_usage = ENGINE.chat(working, max_tokens=max_tokens, temperature=temperature)
+        text, step_usage = chat_fn(working, max_tokens, temperature)
         all_usage["prompt_tokens"] += step_usage["prompt_tokens"]
         all_usage["completion_tokens"] += step_usage["completion_tokens"]
         call = extract_tool_call(text) if round_index < 4 else None
         if not call:
-            return {"content": humanize_json_reply(text), "tool_calls": [], "usage": all_usage, "tool_log": working if round_index else []}
+            content = clean_output(text)
+            if not content and events:
+                content = summarize_tool_events(events)
+            return {"content": content, "tool_calls": [], "usage": all_usage, "tool_log": working if round_index else [], "tool_events": events}
         name, args = call
+        name = normalize_tool_name(name)
+        signature = json.dumps([name, args], ensure_ascii=False, sort_keys=True, default=str)
+        if signature == last_signature:
+            fallback = summarize_tool_events(events)
+            return {"content": fallback or clean_output(text) or "工具已执行，请查看上方结果。", "tool_calls": [], "usage": all_usage, "tool_log": working, "tool_events": events}
+        last_signature = signature
+        if name in APPROVAL_TOOLS and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
+            pending_event = make_tool_event(name, args, None, "pending")
+            state = {"kind": "local", "working": working + [{"role": "assistant", "content": text}], "pending": {"name": name, "args": args, "text": text}, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "events": events, "chat": chat_meta}
+            approval = _request_approval(state, _approval_summary(name, args))
+            return {"content": "", "tool_calls": [], "usage": all_usage, "approval_required": approval, "tool_log": working, "tool_events": events + [pending_event]}
         result = execute(name, args, ctx)
-        try:
-            parsed = json.loads(result)
-        except Exception:
-            parsed = {}
-        if parsed.get("approval_required"):
-            state = {"kind": "local", "working": working + [{"role": "assistant", "content": text}], "pending": {"name": name, "args": args, "text": text}, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx}
-            approval = _request_approval(state, f"运行命令：{args.get('command', '')}")
-            return {"content": text, "tool_calls": [], "usage": all_usage, "approval_required": approval, "tool_log": working}
+        events.append(make_tool_event(name, args, result))
         working.append({"role": "assistant", "content": text})
         working.append({"role": "user", "content": f"[工具 {name} 返回]\n{result}\n请基于以上结果回答用户。"})
-    return {"content": "", "tool_calls": [], "usage": all_usage}
+    fallback = summarize_tool_events(events)
+    return {"content": fallback or "", "tool_calls": [], "usage": all_usage, "tool_events": events}
 
 
 def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
@@ -240,8 +453,15 @@ def local_chat(messages: list[dict], ctx: dict, max_tokens: int, temperature: fl
     return _local_step(working, ctx, max_tokens, temperature)
 
 
-def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, model: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, use_tools: bool = True) -> dict:
+def ollama_chat(base_url: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float) -> dict:
+    working = [{"role": "system", "content": _tool_prompt(ctx)}] + [dict(m) for m in messages]
+    meta = {"kind": "ollama", "base_url": base_url, "model": model}
+    return _local_step(working, ctx, max_tokens, temperature, chat_fn=_ollama_chat_fn(base_url, model), chat_meta=meta)
+
+
+def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, model: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, use_tools: bool = True, events: list[dict] | None = None) -> dict:
     all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
+    events = list(events or [])
     for round_index in range(start_round, 6):
         payload = {"model": model, "messages": working, "max_tokens": max_tokens, "temperature": temperature}
         if use_tools:
@@ -254,31 +474,32 @@ def _external_step(working: list[dict], ctx: dict, base_url: str, api_key: str, 
         all_usage["completion_tokens"] += int((data.get("usage") or {}).get("completion_tokens") or 0)
         calls = message.get("tool_calls") or []
         if not calls or round_index >= 5:
-            return {"content": humanize_json_reply(message.get("content") or ""), "tool_calls": calls, "usage": all_usage}
-        needs_approval = any((call.get("function") or {}).get("name") in ("run-command", "run_command", "runcommand") for call in calls)
-        if needs_approval and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
-            commands = []
-            for call in calls:
-                fn = call.get("function") or {}
-                if fn.get("name") in ("run-command", "run_command", "runcommand"):
-                    try:
-                        commands.append(json.loads(fn.get("arguments") or "{}").get("command", ""))
-                    except Exception:
-                        commands.append(str(fn.get("arguments") or ""))
-            state = {"kind": "external", "working": working + [message], "calls": calls, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "base_url": base_url, "api_key": api_key, "model": model, "use_tools": use_tools}
-            approval = _request_approval(state, "运行命令：" + "；".join(commands))
-            approval["approval_required"] = True
-            return {"content": message.get("content") or "", "tool_calls": calls, "usage": all_usage, "approval_required": approval}
-        working.append(message)
+            content = clean_output(message.get("content") or "")
+            if not content and events:
+                content = summarize_tool_events(events)
+            return {"content": content, "tool_calls": calls, "usage": all_usage, "tool_events": events}
+        parsed_calls = []
         for call in calls:
             fn = call.get("function") or {}
             try:
                 args = json.loads(fn.get("arguments") or "{}")
             except Exception:
                 args = {}
-            result = execute(fn.get("name", ""), args, ctx)
+            parsed_calls.append((call, normalize_tool_name(fn.get("name", "")), args))
+        needs_approval = any(name in APPROVAL_TOOLS for _call, name, _args in parsed_calls)
+        if needs_approval and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
+            pending_events = [make_tool_event(name, args, None, "pending") for _call, name, args in parsed_calls]
+            descriptions = [_approval_summary(name, args) for _call, name, args in parsed_calls if name in APPROVAL_TOOLS]
+            state = {"kind": "external", "working": working + [message], "calls": calls, "round": round_index + 1, "usage": all_usage, "max_tokens": max_tokens, "temperature": temperature, "ctx": ctx, "base_url": base_url, "api_key": api_key, "model": model, "use_tools": use_tools, "events": events}
+            approval = _request_approval(state, "；".join(descriptions))
+            approval["approval_required"] = True
+            return {"content": message.get("content") or "", "tool_calls": calls, "usage": all_usage, "approval_required": approval, "tool_events": events + pending_events}
+        working.append(message)
+        for call, name, args in parsed_calls:
+            result = execute(name, args, ctx)
+            events.append(make_tool_event(name, args, result))
             working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
-    return {"content": "", "tool_calls": [], "usage": all_usage}
+    return {"content": summarize_tool_events(events) or "", "tool_calls": [], "usage": all_usage, "tool_events": events}
 
 
 def openai_external(base_url: str, api_key: str, model: str, messages: list[dict], ctx: dict, max_tokens: int, temperature: float, use_tools: bool = True) -> dict:
@@ -291,11 +512,23 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
         raise RuntimeError("审批请求已过期或不存在")
     kind = state["kind"]
     ctx = state["ctx"]
+    events = list(state.get("events") or [])
+    denied_result = json.dumps({"denied": True, "message": "用户拒绝运行该命令"}, ensure_ascii=False)
     if kind == "local":
         pending = state["pending"]
-        result = execute(pending["name"], pending["args"], {**ctx, "approved": True}) if allow else json.dumps({"denied": True, "message": "用户拒绝运行该命令"}, ensure_ascii=False)
-        working = state["working"] + [{"role": "user", "content": f"[工具 {pending['name']} 返回]\n{result}\n请基于以上结果回答用户。"}]
-        return _local_step(working, ctx, state["max_tokens"], state["temperature"], state["round"], state["usage"])
+        name = normalize_tool_name(pending["name"])
+        if allow:
+            result = execute(name, pending["args"], {**ctx, "approved": True})
+            event = make_tool_event(name, pending["args"], result)
+        else:
+            result = denied_result
+            event = make_tool_event(name, pending["args"], None, "denied")
+            event["error"] = "用户拒绝执行"
+        events.append(event)
+        working = state["working"] + [{"role": "user", "content": f"[工具 {name} 返回]\n{result}\n请基于以上结果回答用户。"}]
+        chat_meta = state.get("chat") or {"kind": "local"}
+        chat_fn = _ollama_chat_fn(chat_meta["base_url"], chat_meta["model"]) if chat_meta.get("kind") == "ollama" else None
+        return _local_step(working, ctx, state["max_tokens"], state["temperature"], state["round"], state["usage"], events, chat_fn=chat_fn, chat_meta=chat_meta)
     working = state["working"]
     for call in state["calls"]:
         fn = call.get("function") or {}
@@ -303,9 +536,17 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
             args = json.loads(fn.get("arguments") or "{}")
         except Exception:
             args = {}
-        result = execute(fn.get("name", ""), args, {**ctx, "approved": True}) if allow else json.dumps({"denied": True, "message": "用户拒绝运行该命令"}, ensure_ascii=False)
+        name = normalize_tool_name(fn.get("name", ""))
+        if allow:
+            result = execute(name, args, {**ctx, "approved": True})
+            event = make_tool_event(name, args, result)
+        else:
+            result = denied_result
+            event = make_tool_event(name, args, None, "denied")
+            event["error"] = "用户拒绝执行"
+        events.append(event)
         working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
-    return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"], state.get("use_tools", True))
+    return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"], state.get("use_tools", True), events)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -484,10 +725,7 @@ class Handler(BaseHTTPRequestHandler):
             elif provider == "ollama":
                 base_url = str(body.get("ollamaUrl") or "http://127.0.0.1:11434/v1").rstrip("/")
                 model = str(body.get("ollamaModel") or "xring-ai:0.8b")
-                try:
-                    result = openai_external(base_url, "ollama", model, messages, ctx, max_tokens, temperature, use_tools=True)
-                except Exception:
-                    result = openai_external(base_url, "ollama", model, messages, ctx, max_tokens, temperature, use_tools=False)
+                result = ollama_chat(base_url, model, messages, ctx, max_tokens, temperature)
             elif provider == "cloud":
                 cloud_body = {
                     "model": MODEL_ID, "messages": messages, "max_tokens": max_tokens,
@@ -498,14 +736,14 @@ class Handler(BaseHTTPRequestHandler):
                     cloud_body["approved"] = True
                 cloud = call_cloud(messages, token, MODEL_ID, max_tokens, temperature, True)
                 choice = (cloud.get("choices") or [{}])[0].get("message") or {}
-                result = {"content": choice.get("content") or "", "tool_calls": choice.get("tool_calls") or [], "usage": cloud.get("usage") or {}, "billing": cloud.get("xai_billing")}
+                result = {"content": choice.get("content") or "", "tool_calls": choice.get("tool_calls") or [], "usage": cloud.get("usage") or {}, "billing": cloud.get("xai_billing"), "tool_events": cloud.get("xai_tool_events") or []}
             else:
                 result = openai_external(str(body.get("baseUrl") or ""), str(body.get("apiKey") or ""), str(body.get("model") or "gpt-4o-mini"), messages, ctx, max_tokens, temperature)
         except Exception as error:
             self._json(502, {"error": {"message": str(error)}})
             return
         if isinstance(result, dict) and isinstance(result.get("content"), str):
-            result["content"] = humanize_json_reply(result["content"])
+            result["content"] = clean_output(result["content"])
         self._json(200, {"ok": True, "provider": provider, "mode": ctx["mode"], "workspaces": ctx["workspaces"], "result": result})
 
 
