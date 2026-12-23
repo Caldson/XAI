@@ -100,7 +100,7 @@ npm start
 irm https://xai.caldson.us.ci/install.ps1 | iex
 ```
 
-安装脚本会准备 Ollama 与 Python、下载 XAI Desktop、拉取 `xring-ai1.0:0.8b` 并创建桌面/开始菜单快捷方式；安装后的 Desktop 默认使用 Ollama 提供本地模型。
+安装脚本会准备 Ollama 与 Python、下载 XAI Desktop、拉取 `xring-ai1.0:0.8b` 并创建桌面/开始菜单快捷方式；安装后的 Desktop 默认使用 Ollama 提供本地模型。Desktop 的**云端**提供方已切换为 XRing AI 2.0（默认 `xring-ai2.0:0.5b`，使用 VTX 登录 Token 时聊天限免）；本地 / Ollama 仍使用 `xring-ai1.0:0.8b`。
 
 Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 Tools 开关，工具默认全部启用**。支持：
 

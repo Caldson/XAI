@@ -1,37 +1,1173 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XAI API Docs</title><style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:Inter,"Microsoft YaHei",sans-serif;line-height:1.7}.wrap{max-width:920px;margin:0 auto;padding:40px 22px}h1{font-size:34px;letter-spacing:-.03em}h2{margin-top:32px;border-bottom:1px solid #30363d;padding-bottom:8px}code{background:#161b22;padding:2px 6px;border-radius:5px;color:#79c0ff}pre{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px;overflow:auto;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #30363d;padding:8px 10px;font-size:12px;text-align:left}a{color:#58a6ff}.tag{display:inline-block;padding:3px 8px;border-radius:999px;background:#1f6feb33;color:#79c0ff;font-size:11px;margin-right:6px}</style></head><body><div class="wrap">
-<h1>XAI API</h1><p><span class="tag">xring-ai1.0:0.8b</span><span class="tag">OpenAI Chat Completions</span><span class="tag">Anthropic Messages</span></p>
-<p>Base URL：<code>https://xai.caldson.us.ci/v1/</code><br>本地 Base URL：<code>http://127.0.0.1:4350/v1/</code>（备用 4372 / 5050 / 8080）<br>文档：<code>https://xai.caldson.us.ci/api-docs/</code><br>控制台：<code>https://xai.caldson.us.ci/index.html</code></p>
-<p>云端推理优先使用真实的 <code>xring-ai1.0:0.8b</code>（本机 llama.cpp server + 隧道），Worker 负责认证、计费、工具与协议转换；上游不可达时自动回退到 Cloudflare Workers AI（<code>@cf/mistral/mistral-7b-instruct-v0.2-lora</code> + LoRA <code>xring-ai-zh</code>）。响应中的 <code>xai_backend</code>（<code>upstream</code> / <code>workers-ai</code>）与 <code>GET /health</code> 会标明实际后端。本地 XAI Desktop 运行本仓库微调的 <code>Qwen3.5-0.8B</code>。API 模型 ID 统一为 <code>xring-ai1.0:0.8b</code>。</p>
-<h2>认证</h2><p>云端 API 使用 VTX Token，或使用在 XAI 控制台 / Vitual XRing 创建的 API Key：<code>Authorization: Bearer &lt;VTX_TOKEN 或 xai_...&gt;</code>，或 <code>x-api-key: ...</code>。本地 API 无需认证。</p><p>API Key 只完整显示一次；在控制台可创建、查看和删除，删除后立即失效且无法恢复。API Key 调用按常规开发 API 计费，不享受 AI 聊天限免。</p>
-<h2>控制台 / 用量 / 预算</h2><p><a href="/index.html">XAI 控制台</a> 使用 VTX 登录，支持：</p><ul><li>API 消费趋势图：24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义；仅统计付费 API 调用，AI 聊天限免记录不计入</li><li>Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额</li><li>创建 / 删除 API Key</li><li>设置每日 / 每周 / 每月预算（0 为不限制；AI 聊天限免期间不扣费、不计预算）</li><li>查看 API 文档</li></ul>
-<pre>GET  /api/me/usage?range=30d&from=&lt;ms&gt;&amp;to=&lt;ms&gt;
-GET  /api/me/budget
-POST /api/me/budget    {"daily":5,"weekly":20,"monthly":50}
-GET  /api/me/apikeys
-POST /api/me/apikeys   {"name":"XAI Desktop"}
-DELETE /api/me/apikeys/&lt;id&gt;</pre>
-<p>预算超限时云端请求返回 <code>402</code>（<code>budget_exceeded</code>）。云端模型会自动读取当前余额、今日/30 天/累计消费与预算，可直接回答消费相关问题。</p>
-<h2>模型</h2><pre>GET /v1/models
-{"object":"list","data":[{"id":"xring-ai1.0:0.8b","object":"model","owned_by":"xring"}]}</pre>
-<h2>OpenAI Chat Completions</h2><pre>POST /v1/chat/completions
-Authorization: Bearer &lt;VTX_TOKEN 或 xai_...&gt;
-Content-Type: application/json
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAI API 文档</title>
+<style>
+:root{--bg:#ffffff;--text:#1f2328;--muted:#68707c;--line:#e7e9ee;--blue:#4d6bfe;--blue-dark:#3b55d9;--soft:#f5f7ff;--code:#0f172a;--amber:#fff7e6;--amber-line:#f3d39b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--text);background:var(--bg);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;min-height:62px;padding:9px 24px;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.2px;color:#111827;white-space:nowrap}.brand span{color:var(--blue)}
+.top-actions{display:flex;align-items:center;gap:14px;margin-left:auto;flex-wrap:wrap}
+.switch{display:inline-flex;background:#f3f4f6;border-radius:8px;padding:2px;gap:2px}
+.switch button{border:0;background:transparent;color:#4b5563;padding:5px 10px;border-radius:6px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.switch button.active{background:#fff;color:#111827;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.switch button:hover{color:#111827}.switch-label{font-size:12px;color:var(--muted);white-space:nowrap}
+.top-link{font-size:13px;color:#374151;white-space:nowrap}.top-link:hover{color:var(--blue)}
+.layout{display:flex;max-width:1240px;margin:0 auto}
+.sidebar{width:224px;flex:0 0 224px;position:sticky;top:62px;height:calc(100vh - 62px);overflow:auto;padding:28px 14px 40px 24px;border-right:1px solid var(--line)}
+.sidebar h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9ca3af;margin:0 0 10px 10px;font-weight:700}
+.sidebar a{display:block;padding:5px 10px;border-radius:7px;color:#4b5563;font-size:13px;line-height:1.55;margin-bottom:1px}
+.sidebar a:hover{background:#f6f7fb;color:#111827;text-decoration:none}.sidebar a.active{background:var(--soft);color:var(--blue);font-weight:600}
+main{flex:1;min-width:0;max-width:960px;padding:38px 54px 90px}
+.doc-hero{padding:4px 0 24px;border-bottom:1px solid var(--line);margin-bottom:30px}
+.doc-hero h1{font-size:34px;line-height:1.25;letter-spacing:-.8px;margin:0 0 12px}
+.doc-hero p{color:var(--muted);font-size:15.5px;margin:0;max-width:760px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef2ff;color:var(--blue-dark);vertical-align:middle;margin-left:6px;white-space:nowrap}
+section.doc-section{scroll-margin-top:82px;margin:0 0 44px}
+section.doc-section h2{font-size:23px;letter-spacing:-.3px;margin:0 0 14px;padding-top:2px}
+section.doc-section h3{font-size:16px;margin:26px 0 8px}
+p{margin:8px 0}ul,ol{margin:8px 0;padding-left:22px}li{margin:4px 0}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.9em;background:#f3f4f8;color:#1f2937;padding:1px 5px;border-radius:4px;word-break:break-word}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.table-wrap{overflow-x:auto;margin:14px 0 18px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}th{background:#fafbfc;color:#374151;font-weight:700;white-space:nowrap}tr:last-child td{border-bottom:0}td code{white-space:nowrap}
+.callout{border:1px solid var(--line);background:#fafbff;border-radius:10px;padding:12px 15px;margin:14px 0;font-size:14px;color:#374151}
+.callout.warn{background:var(--amber);border-color:var(--amber-line);color:#6b4a12}
+.callout strong{color:#111827}
+.code{margin:14px 0 18px;border-radius:10px;overflow:hidden;background:var(--code);color:#e6edf7}
+.code-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.09);font-size:11px;color:#93a4bf;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.code-bar button{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dbe6f5;border-radius:6px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer}
+.code-bar button:hover{background:rgba(255,255,255,.14)}
+.code pre{margin:0;padding:13px 16px;overflow-x:auto;font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;white-space:pre}
+.endpoint{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0;font-size:13px}
+.method{font:700 11px/1 ui-monospace,Consolas,monospace;padding:5px 8px;border-radius:6px;color:#fff;background:#2563eb;letter-spacing:.05em}
+.method.get{background:#059669}.method.delete{background:#dc2626}.method.post{background:#2563eb}
+.endpoint code{background:#f5f6fa;padding:5px 8px;font-size:12.5px}
+.footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:#9ca3af;font-size:12.5px}
+@media(max-width:1000px){main{padding:28px 28px 70px}.sidebar{width:190px;flex-basis:190px;padding-left:14px}}
+@media(max-width:860px){.layout{display:block}.sidebar{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:9px 16px;white-space:nowrap}.sidebar h3{display:none}.sidebar a{display:inline-block;margin:0;padding:5px 9px}main{max-width:none;padding:24px 18px 60px}.doc-hero h1{font-size:27px}.topbar{padding:8px 14px;gap:10px}.top-actions{gap:8px}.switch-label{display:none}section.doc-section h2{font-size:21px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/index.html">X<span>AI</span> API</a>
+  <div class="top-actions">
+    <span class="switch-label" id="langLabel">语言</span>
+    <div class="switch" id="langSwitch" role="group" aria-label="Language">
+      <button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">English</button><button type="button" data-lang="ja">日本語</button>
+    </div>
+    <span class="switch-label" id="codeLabel">示例语言</span>
+    <div class="switch" id="codeSwitch" role="group" aria-label="Code language">
+      <button type="button" data-code="curl">curl</button><button type="button" data-code="python">Python</button><button type="button" data-code="node">Node.js</button>
+    </div>
+    <a class="top-link" id="consoleLink" href="/index.html">控制台</a>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar"><h3 id="contentsTitle">目录</h3><nav id="sideNav"></nav></aside>
+  <main id="content"></main>
+</div>
 
-{"model":"xring-ai1.0:0.8b","messages":[{"role":"user","content":"你好"}],"max_tokens":512,"temperature":0.7}</pre>
-<p>支持 <code>tools</code>、<code>tool_choice</code>、<code>stream: true</code>（SSE）。仅支持文本，不支持图像输入。</p>
-<h2>Anthropic Messages</h2><pre>POST /v1/messages
-x-api-key: &lt;VTX_TOKEN 或 xai_...&gt;
-anthropic-version: 2023-06-01
-content-type: application/json
+<template id="doc-zh">
+<div class="doc-hero">
+  <h1>XAI API 文档</h1>
+  <p>XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completions 与 Anthropic Messages，支持流式响应、内置联网工具、API Key、用量与预算。<span class="badge">Beta</span></p>
+</div>
 
-{"model":"xring-ai1.0:0.8b","max_tokens":512,"messages":[{"role":"user","content":"你好"}]}</pre>
-<p>Anthropic 协议支持 Tools。</p>
-<h2>内置 Tools</h2><p>云端：</p><ul><li><code>web-search</code>：搜索互联网，优先 Bing，备选百度。</li><li><code>web-fetch</code>：获取网页正文。</li></ul>
-<p>XAI Desktop 本地 / 外部模型（工具始终启用）：</p><ul><li><code>web-search</code>、<code>web-fetch</code>、<code>list-dir</code></li><li><code>file-read</code>：<code>path</code>、可选 <code>start_line</code> / <code>end_line</code>；<code>file-write</code>：<code>description</code>、<code>path</code>、<code>content</code>、可选 <code>mode</code></li><li><code>run-command</code>：<code>description</code>、<code>command</code>，使用 PowerShell 执行；安全模式需确认</li><li><code>git-commit</code>（<code>description</code>、<code>message</code>）、<code>git-push</code> / <code>git-fetch</code> / <code>git-pull</code>（<code>description</code>，可选 <code>remote</code> / <code>branch</code>）；安全模式需确认</li></ul><p>调用工具时，Desktop 会在回答上方显示工具行（写入 <code>+N -M</code> 或「二进制」、读取起止行、执行命令 PowerShell 标记、Git 操作），点击「▽详情」可查看输出与 commit 编号/名称/描述。</p>
-<table><tr><th>XAI Desktop 权限档位</th><th>说明</th></tr><tr><td>只读（read-only）</td><td>只读、搜索、获取网页；不能写文件，不能运行命令或 git 操作</td></tr><tr><td>安全读写（sandbox-workspace-access）</td><td>仅工作区读写；运行命令、git 提交/推送/拉取/获取需确认</td></tr><tr><td>读写（workspace-access，默认）</td><td>仅工作区读写；可运行命令和 git 操作</td></tr><tr><td>安全完全（sandbox-full-access）</td><td>任意路径读写；运行命令、git 提交/推送/拉取/获取需确认</td></tr><tr><td>完全（full-access）</td><td>任意路径读写；可运行命令和 git 操作</td></tr></table>
-<p>Desktop 为浅色客户端，不提供 Tools 开关；支持引用文件、添加工作区文件夹、新对话/多对话、会话折叠在所属工作区下。本地与外部模型免费；云端聊天使用 VTX 登录 Token 时可享 AI 聊天限免，使用 API Key 则按常规 API 计费。</p>
-<h2>能力</h2><table><tr><th>能力</th><th>支持</th></tr><tr><td>文本</td><td>支持</td></tr><tr><td>图像</td><td>不支持</td></tr><tr><td>Anthropic Tools</td><td>支持</td></tr></table>
-<h2>计费（AI 聊天 vs 开发 API）</h2><p><b>AI 聊天限免</b>：Vitual XRing AI 聊天页面和 XAI Desktop 云端聊天（使用 VTX 登录 Token）在 <b>2027-01-10 23:59:59（Asia/Shanghai）前免费</b>，不扣 VTX。通过 <b>API Key</b> 的调用、以及不带聊天渠道标记的普通 <code>/v1</code> 开发调用，按 <b>输入 0.05 VTX / 字符、输出 0.05 VTX / 字符</b>计费，不区分峰谷，向上取整到 0.01 VTX；API Key 调用恒为付费。</p><table><tr><th>响应字段</th><th>含义</th></tr><tr><td><code>xai_billing.free</code></td><td>本次是否按 AI 聊天限免</td></tr><tr><td><code>xai_billing.free_until</code></td><td>AI 聊天限免截止时间</td></tr><tr><td><code>xai_billing.charge_cents</code> / <code>charge</code></td><td>本次实际扣费（AI 聊天限免期间为 0；开发 API 按实际字符计费）</td></tr><tr><td><code>xai_billing.title</code> / <code>description</code></td><td>扣款记录标题与描述</td></tr></table>
-<p>AI 聊天限免期间扣款标题：<code>XRing AI 1.0 限时免费</code>；常规开发 API 和限免结束后标题：<code>XRing AI 1.0</code>。本地 XAI Desktop 使用本地或外部模型免费；云端聊天与 API 见上。</p>
-<h2>错误</h2><pre>400 bad_request / 401 unauthorized / 402 insufficient_funds 或 budget_exceeded / 429 rate_limited / 500 upstream_error</pre>
-<p><a href="/">返回 XAI</a></p></div></body></html>
+<section class="doc-section" id="overview">
+  <h2>概述</h2>
+  <p>XAI 是 XRing 提供的云端模型服务。Base URL 为 <code>https://xai.caldson.us.ci/v1/</code>，控制台在 <a href="/index.html">/index.html</a>。你可以用任意 OpenAI 兼容 SDK 调用 <code>/v1/chat/completions</code>，也可以使用 Anthropic 的 <code>/v1/messages</code> 格式。</p>
+  <p>当前目录（以 <code>GET /v1/models</code> 为准）：</p>
+  <div class="table-wrap"><table>
+    <tr><th>模型 ID</th><th>名称 / 状态</th><th>说明</th></tr>
+    <tr><td><code>xring-ai2.0:0.5b</code></td><td>XRing AI 2.0 0.5B · 默认 · Beta</td><td>Qwen3.5-0.8B 基座 + 16 步 CPU LoRA（basic 数据）；产品档位名，不是真实参数量。</td></tr>
+    <tr><td><code>xring-ai2.0:0.8b</code></td><td>XRing AI 2.0 0.8B · Beta</td><td>同基座 + medium 数据 16 步 PoC；Vitual XRing 聊天使用此 ID。</td></tr>
+    <tr><td><code>xring-ai1.0:0.8b</code></td><td>XRing AI 1.0 0.8B · legacy</td><td>旧版模型；上游不可用时可能回退到 Workers AI（响应 <code>xai_backend=workers-ai</code>）。</td></tr>
+    <tr><td><code>xring-ai2.0:1b</code></td><td>规划中 · 尚未发布</td><td>预计映射 Qwen3.5-2B；当前没有权重，请求返回 400 <code>model_not_available</code>。</td></tr>
+  </table></div>
+  <div class="callout warn"><strong>Beta 质量说明：</strong>2.0 的两个已发布模型都是 16 步 CPU LoRA PoC，尚未收敛，回答质量不稳定（例如复杂 SQL 或日语可能有误）。它们适合作为“真实模型已上线”的早期体验；生产用途请自行评估并保留降级方案。另需注意 <code>0.5b</code> / <code>0.8b</code> 是产品档位名，两者实际都基于 Qwen3.5-0.8B（约 752M 参数）。</div>
+  <ul>
+    <li><strong>对话：</strong>OpenAI Chat Completions、Anthropic Messages，多轮消息。</li>
+    <li><strong>流式：</strong><code>stream:true</code> 返回 SSE（当前实现为整段回答完成后一次性发送内容 delta，见“流式输出”）。</li>
+    <li><strong>工具：</strong>内置 <code>web-search</code> / <code>web-fetch</code>，结果记录在 <code>xai_tool_events</code>。</li>
+    <li><strong>计费：</strong>AI 聊天限免至 2027-01-10 23:59:59（Asia/Shanghai）；开发 API 按字符计费，详见“计费规则”。</li>
+    <li><strong>运营：</strong>API Key 创建/删除、用量查询、每日/每周/每月预算；<code>GET /health</code> 返回版本、默认模型与模型目录。</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="quickstart">
+  <h2>快速开始</h2>
+  <ol>
+    <li>登录 <a href="/index.html">控制台</a>。要调用开发 API，在 <strong>API Keys</strong> 区域创建一个以 <code>xai_</code> 开头的 Key；Key 只在创建时完整显示一次。</li>
+    <li>设置环境变量（示例）：<code>XAI_BASE=https://xai.caldson.us.ci</code>，<code>XAI_TOKEN=你的 API Key</code>。API Key 调用始终按开发 API 计费。</li>
+    <li>发送第一条对话：</li>
+  </ol>
+  <div class="code-slot" data-code="quickstart"></div>
+  <p>成功时返回 OpenAI 风格的 <code>chat.completion</code>，其中 <code>choices[0].message.content</code> 是回答；<code>xai_billing</code> 包含本次计费，<code>xai_backend</code> 标明实际后端（<code>upstream</code> 或 <code>workers-ai</code>）。</p>
+  <pre><code>{
+  "id": "chatcmpl-...",
+  "object": "chat.completion",
+  "model": "xring-ai2.0:0.5b",
+  "choices": [{"index": 0, "message": {"role": "assistant", "content": "..."}, "finish_reason": "stop"}],
+  "usage": {"prompt_tokens": 123, "completion_tokens": 45, "total_tokens": 168},
+  "xai_billing": {"free": false, "charge_cents": 9, "charge": "0.09", "title": "XRing AI 2.0", "billed": true},
+  "xai_backend": "upstream",
+  "xai_tool_events": []
+}</code></pre>
+  <div class="callout"><strong>免费聊天：</strong>Vitual XRing 聊天页和 XAI Desktop 云端请求会使用 <strong>VTX 会话 Token</strong> 并携带 <code>X-XAI-Channel: chat</code>，在限免期内不扣费。API Key 始终付费。若你从自己的应用调用，请使用 API Key；<code>X-XAI-Channel: chat</code> 是给第一方聊天客户端用的，不要用它绕过计费。</div>
+</section>
+
+<section class="doc-section" id="auth">
+  <h2>认证</h2>
+  <p>每个请求都需要一个 Token，支持以下 Header（二选一）：</p>
+  <div class="table-wrap"><table>
+    <tr><th>Header</th><th>值</th><th>用途</th></tr>
+    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>推荐；VTX 会话 Token 或 <code>xai_</code> API Key。</td></tr>
+    <tr><td><code>x-api-key</code></td><td><code>&lt;token&gt;</code></td><td>Anthropic SDK / 兼容写法。</td></tr>
+    <tr><td><code>X-XAI-Channel</code></td><td><code>chat</code></td><td>仅第一方聊天客户端；配合 VTX 会话 Token 才触发限免。</td></tr>
+  </table></div>
+  <ul>
+    <li><strong>VTX 会话 Token：</strong>登录 Vitual XRing / XAI 控制台后获得。带 <code>X-XAI-Channel: chat</code> 时在限免期内免费；不带该 Header 或调用 Anthropic 时仍按开发 API 计费。</li>
+    <li><strong>API Key：</strong>以 <code>xai_</code> 开头，在控制台创建。API Key 调用始终付费，不能享受聊天限免。</li>
+  </ul>
+  <div class="callout warn"><strong>安全：</strong>不要把 API Key 或 VTX Token 提交到 Git，也不要在浏览器前端直接放 API Key（CORS 允许所有来源，Key 会被任何访问者拿走）。浏览器端请使用第一方聊天通道，或通过你自己的后端转发请求。</div>
+  <p>缺少 Token、Token 无效或过期会返回 HTTP 401。</p>
+</section>
+
+<section class="doc-section" id="models">
+  <h2>模型与别名</h2>
+  <p><code>GET /v1/models</code> 返回当前可用的三个模型 ID。模型选择器使用 <code>model</code> 字段：</p>
+  <div class="code-slot" data-code="models"></div>
+  <div class="table-wrap"><table>
+    <tr><th>请求中的 model</th><th>归一化结果</th></tr>
+    <tr><td><code>xring-ai2.0</code>、<code>xring-ai2.0:latest</code>、<code>xring-ai2.0:0.5</code></td><td><code>xring-ai2.0:0.5b</code></td></tr>
+    <tr><td><code>xring-ai2.0:0.8</code></td><td><code>xring-ai2.0:0.8b</code></td></tr>
+    <tr><td><code>xring-ai1.0</code>、<code>xring-ai1.0:latest</code></td><td><code>xring-ai1.0:0.8b</code></td></tr>
+    <tr><td>其他值</td><td>必须是已发布 ID；未知模型返回 404 <code>model_not_found</code>。</td></tr>
+  </table></div>
+  <p>省略 <code>model</code> 时默认使用 <code>xring-ai2.0:0.5b</code>。模型失败时的行为：</p>
+  <ul>
+    <li><code>xring-ai2.0:*</code> 上游不可用 → HTTP 502 <code>upstream_error</code>，<strong>不会</strong>回退到 Workers AI（避免把别的模型冒充成 2.0）。</li>
+    <li><code>xring-ai1.0:0.8b</code> 上游不可用时可能回退到 Workers AI；响应 <code>xai_backend</code> 会显示 <code>workers-ai</code>。</li>
+    <li><code>xring-ai2.0:1b</code> 请求 → HTTP 400 <code>model_not_available</code>（“尚未发布（模型尚未训练）”）。</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="pricing">
+  <h2>计费规则</h2>
+  <h3>AI 聊天限免</h3>
+  <p><strong>限免截止：</strong><code>2027-01-10T23:59:59+08:00</code>（Asia/Shanghai）。同时满足以下条件时免费：</p>
+  <ul>
+    <li>使用 <strong>VTX 会话 Token</strong>（不是 <code>xai_</code> API Key）；</li>
+    <li>请求带 <code>X-XAI-Channel: chat</code>；</li>
+    <li>调用的是 OpenAI <code>/v1/chat/completions</code>（Anthropic <code>/v1/messages</code> 始终付费）。</li>
+  </ul>
+  <p>免费调用返回 <code>xai_billing.free = true</code>、<code>charge = "0.00"</code>、<code>title = "XRing AI 2.0 限时免费"</code>（legacy 为 <code>XRing AI 1.0 限时免费</code>）。免费调用不扣 VTX、不检查预算、不写入 API 用量记录，也不出现在控制台趋势图/用量 API 中。</p>
+  <h3>开发 API 计费</h3>
+  <ul>
+    <li>输入：<strong>0.05 VTX / 字符</strong>；输出：<strong>0.05 VTX / 字符</strong>。</li>
+    <li>字符数按客户端发送/模型返回的文本内容计（Unicode 字符），Worker 额外注入的身份/计费上下文不计入。</li>
+    <li>总额向上取整到 <strong>0.01 VTX</strong>（即最小计费 0.01 VTX）。</li>
+    <li>当前<strong>不区分峰谷</strong>：<code>peak</code> 字段仅保留兼容，<code>factor</code> 恒为 1。</li>
+    <li>Anthropic <code>/v1/messages</code> 始终按开发 API 计费，不能用聊天限免。</li>
+    <li>示例：输入 10 字符、输出 20 字符 → (10 + 20) × 0.05 = <strong>1.50 VTX</strong>；输入 1 字符、输出 1 字符 → 0.10 VTX。</li>
+  </ul>
+  <p>扣款标题：付费调用为 <code>XRing AI 2.0</code> 或 <code>XRing AI 1.0</code>；限免期间为对应的“限时免费”标题。响应中的 <code>xai_billing</code> 字段：</p>
+  <div class="table-wrap"><table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>free</code></td><td>本次是否走聊天限免。</td></tr>
+    <tr><td><code>free_until</code></td><td>限免截止时间（ISO 8601）。</td></tr>
+    <tr><td><code>peak</code> / <code>factor</code></td><td>峰谷兼容字段；当前 <code>peak=false</code>、<code>factor=1</code>。</td></tr>
+    <tr><td><code>input_cost</code> / <code>output_cost</code> / <code>total</code></td><td>输入、输出、合计费用（VTX）。</td></tr>
+    <tr><td><code>charge_cents</code> / <code>charge</code></td><td>实际扣款（分 / 保留 2 位小数的字符串）。</td></tr>
+    <tr><td><code>billed</code> / <code>skipped</code></td><td>是否已扣款 / 本次是否跳过扣款（0 费用或免费）。</td></tr>
+    <tr><td><code>title</code> / <code>description</code></td><td>扣款标题与说明。</td></tr>
+    <tr><td><code>error</code></td><td>扣款失败时的错误信息（若有）。</td></tr>
+  </table></div>
+  <div class="callout"><strong>预算：</strong>每日/每周/每月预算只对<strong>付费</strong>调用生效；每次付费调用前检查，超出返回 HTTP 402 <code>budget_exceeded</code>。免费聊天跳过预算检查。预算单位为 VTX，0 表示不限制。</div>
+</section>
+
+<section class="doc-section" id="openai">
+  <h2>OpenAI Chat Completions</h2>
+  <div class="endpoint"><span class="method post">POST</span><code>/v1/chat/completions</code></div>
+  <div class="table-wrap"><table>
+    <tr><th>参数</th><th>类型</th><th>说明</th></tr>
+    <tr><td><code>model</code></td><td>string</td><td>可用模型 ID 或别名；省略时默认 <code>xring-ai2.0:0.5b</code>。</td></tr>
+    <tr><td><code>messages</code></td><td>array</td><td>必填。OpenAI 消息格式：<code>system</code> / <code>user</code> / <code>assistant</code> / <code>tool</code>。</td></tr>
+    <tr><td><code>max_tokens</code></td><td>number</td><td>默认 512；也接受 <code>max_completion_tokens</code>。</td></tr>
+    <tr><td><code>temperature</code></td><td>number</td><td>默认 0.7。</td></tr>
+    <tr><td><code>stream</code></td><td>boolean</td><td>为 true 时返回 SSE；见“流式输出”。</td></tr>
+    <tr><td><code>tools</code></td><td>array</td><td>可选；不传时 Worker 默认注入内置 web-search/web-fetch 工具。服务端工具循环只执行这两个内置工具。</td></tr>
+  </table></div>
+  <p>响应（非流式）：</p>
+  <ul>
+    <li><code>id</code>、<code>object</code>、<code>created</code>、<code>model</code>（归一化后的 ID）。</li>
+    <li><code>choices[0].message.content</code>、<code>finish_reason</code>。</li>
+    <li><code>usage</code>：<code>prompt_tokens</code>、<code>completion_tokens</code>、<code>total_tokens</code>。</li>
+    <li><code>xai_billing</code>、<code>xai_backend</code>、<code>xai_tool_events</code>。</li>
+  </ul>
+  <p>多轮对话把上一轮 assistant 消息原样加入 <code>messages</code> 即可。示例：</p>
+  <pre><code>{
+  "model": "xring-ai2.0:0.5b",
+  "messages": [
+    {"role": "user", "content": "用一句话介绍 Python"},
+    {"role": "assistant", "content": "Python 是一种通用编程语言。"},
+    {"role": "user", "content": "那它适合做什么？"}
+  ],
+  "max_tokens": 256
+}</code></pre>
+  <p>错误使用 OpenAI 风格：<code>{"error":{"message":"...","type":"..."}}</code>。</p>
+</section>
+
+<section class="doc-section" id="streaming">
+  <h2>流式输出（SSE）</h2>
+  <p>设置 <code>"stream": true</code> 后返回 <code>text/event-stream</code>，每行以 <code>data: </code> 开头，以 <code>data: [DONE]</code> 结束。事件顺序：</p>
+  <ol>
+    <li>一个 <code>chat.completion.chunk</code>，包含 <code>delta.role="assistant"</code> 与完整 <code>delta.content</code>；</li>
+    <li>一个 <code>chat.completion.chunk</code>，<code>finish_reason="stop"</code> 并带 <code>usage</code>；</li>
+    <li>一个 <code>object:"xai.billing"</code> 事件，包含 <code>xai_billing</code>、<code>xai_backend</code>、<code>xai_tool_events</code>；</li>
+    <li><code>[DONE]</code>。</li>
+  </ol>
+  <div class="callout warn"><strong>当前实现说明：</strong>上游（本机 llama.cpp）是非流式调用；Worker 在拿到完整回答后一次性发送内容 delta，并不是逐 token 推送。客户端仍应按标准 SSE 累积 <code>delta.content</code>，这样未来改为真流式时无需改动。</div>
+  <div class="code-slot" data-code="stream"></div>
+</section>
+
+<section class="doc-section" id="tools">
+  <h2>工具（web-search / web-fetch）</h2>
+  <p>当请求没有显式传 <code>tools</code> 且环境变量 <code>XAI_TOOLS_DEFAULT</code> 不为 <code>"false"</code> 时，Worker 会自动注入两个内置工具：</p>
+  <ul>
+    <li><code>web-search</code>：参数 <code>query</code>（字符串）、<code>count</code>（默认 6）。</li>
+    <li><code>web-fetch</code>：参数 <code>url</code>（字符串）、<code>max_chars</code>（默认 8000）。</li>
+  </ul>
+  <p>工具循环最多 4 轮；每次工具调用及结果会写入响应的 <code>xai_tool_events</code>（包含 <code>tool</code>、<code>status</code>、<code>args</code>、查询/URL/结果/错误等）。例如：</p>
+  <div class="code-slot" data-code="tools"></div>
+  <div class="callout warn"><strong>自定义工具：</strong>当前服务端工具执行器只识别内置的 <code>web-search</code> / <code>web-fetch</code>；传入其他工具名会得到 <code>unknown tool</code> 结果，不会由服务端执行业务逻辑。若你需要自定义函数调用，请在自己的应用/代理层执行。2.0 Beta 模型对工具调用的稳定性也有限，不能保证每次都会调用工具。</div>
+</section>
+
+<section class="doc-section" id="anthropic">
+  <h2>Anthropic Messages</h2>
+  <div class="endpoint"><span class="method post">POST</span><code>/v1/messages</code></div>
+  <p>支持 Anthropic 风格的请求与响应，便于使用 Anthropic SDK。需要 <code>anthropic-version</code> 头（建议 <code>2023-06-01</code>）；认证可用 <code>x-api-key</code> 或 <code>Authorization: Bearer</code>。该接口始终按开发 API 计费，<strong>不享受聊天限免</strong>，也不支持流式响应（即使传 <code>stream:true</code> 也会按普通 JSON 返回；请按非流式处理）。</p>
+  <div class="table-wrap"><table>
+    <tr><th>参数</th><th>说明</th></tr>
+    <tr><td><code>model</code></td><td>可用模型 ID 或别名；默认 <code>xring-ai2.0:0.5b</code>。</td></tr>
+    <tr><td><code>messages</code></td><td>必填；支持字符串内容或 text / tool_result / tool_use 等块。</td></tr>
+    <tr><td><code>system</code></td><td>可选；字符串或 text 块数组。</td></tr>
+    <tr><td><code>max_tokens</code></td><td>默认 512。</td></tr>
+    <tr><td><code>temperature</code></td><td>默认 0.7。</td></tr>
+    <tr><td><code>tools</code></td><td>可选；Anthropic 工具定义会转换为 OpenAI function 工具。服务端同样只执行内置 web 工具。</td></tr>
+  </table></div>
+  <p>响应为 <code>type:"message"</code>，包含 <code>content</code> 块（<code>text</code>，若模型调用工具则为 <code>tool_use</code>）、<code>stop_reason</code>、<code>usage</code>，以及扩展字段 <code>xai_billing</code>、<code>xai_backend</code>、<code>xai_tool_events</code>。</p>
+  <div class="code-slot" data-code="anthropic"></div>
+</section>
+
+<section class="doc-section" id="usage">
+  <h2>用量查询</h2>
+  <div class="endpoint"><span class="method get">GET</span><code>/api/me/usage</code></div>
+  <p>需要 VTX 会话 Token 或 API Key。查询参数：<code>range</code> 可取 <code>24h</code>、<code>7d</code>、<code>30d</code>（默认）、<code>1y</code>、<code>custom</code>；自定义时传 <code>from</code> / <code>to</code>（毫秒时间戳）。</p>
+  <p>返回 <code>ok</code>、<code>range</code>、<code>from</code>、<code>to</code>、<code>summary</code>（<code>total_cost</code>、<code>total_tokens</code>、<code>prompt_tokens</code>、<code>completion_tokens</code>、<code>today_cost</code>、<code>all_time_cost</code>、<code>count</code>）、<code>budget</code>、<code>balance</code>、<code>username</code> 与 <code>records</code>。每条记录包含 <code>at</code>、<code>time</code>（Asia/Shanghai 时间字符串）、<code>model</code>、<code>prompt_tokens</code>、<code>completion_tokens</code>、<code>input_chars</code>、<code>output_chars</code>、<code>cost</code>、<code>cost_cents</code>、<code>billed</code> 等。</p>
+  <div class="callout"><strong>只包含付费记录：</strong>免费 AI 聊天不写入用量记录，因此 <code>records</code>、<code>summary</code> 和控制台趋势图只统计付费开发 API。记录按时间倒序返回。</div>
+  <div class="code-slot" data-code="usage"></div>
+</section>
+
+<section class="doc-section" id="budget">
+  <h2>预算</h2>
+  <div class="endpoint"><span class="method get">GET</span><code>/api/me/budget</code></div>
+  <div class="endpoint"><span class="method post">POST</span><code>/api/me/budget</code></div>
+  <p>读取或设置每日/每周/每月预算（单位 VTX，<code>0</code> 表示不限制）。返回 <code>{"ok":true,"budget":{"daily":5,"weekly":20,"monthly":50}}</code>。预算仅限制付费调用；超限时调用返回 HTTP 402，错误类型 <code>budget_exceeded</code>（Anthropic 为 <code>rate_limit_error</code>）。免费聊天不受预算影响。</p>
+  <div class="code-slot" data-code="budget"></div>
+</section>
+
+<section class="doc-section" id="keys">
+  <h2>API Key 管理</h2>
+  <p>管理接口需要 VTX 会话 Token。Key 列表只返回未删除的 Key；<strong>删除是硬删除</strong>，删除后立即失效且不会出现在列表中，不能“恢复”。</p>
+  <div class="table-wrap"><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method get">GET</span></td><td><code>/api/me/apikeys</code></td><td>列出当前用户的 Key（仅未删除）。</td></tr>
+    <tr><td><span class="method post">POST</span></td><td><code>/api/me/apikeys</code></td><td>创建；请求体 <code>{"name":"my-app"}</code>。新 Key 只在创建时返回完整值。</td></tr>
+    <tr><td><span class="method delete">DELETE</span></td><td><code>/api/me/apikeys/{id}</code></td><td>硬删除；返回 <code>{"ok":true,"deleted":"&lt;id&gt;"}</code>。</td></tr>
+  </table></div>
+  <div class="code-slot" data-code="keys"></div>
+</section>
+
+<section class="doc-section" id="errors">
+  <h2>错误码</h2>
+  <p>OpenAI 接口错误格式：<code>{"error":{"message":"...","type":"..."}}</code>；Anthropic 接口为 <code>{"type":"error","error":{"type":"...","message":"..."}}</code>。</p>
+  <div class="table-wrap"><table>
+    <tr><th>HTTP</th><th>type / 场景</th><th>说明</th></tr>
+    <tr><td>400</td><td><code>bad_request</code></td><td>缺少 <code>messages</code>、JSON 格式错误等。</td></tr>
+    <tr><td>400</td><td><code>model_not_available</code></td><td><code>xring-ai2.0:1b</code> 等尚未发布模型。</td></tr>
+    <tr><td>401</td><td><code>unauthorized</code> / <code>authentication_error</code></td><td>缺少 Token、Token 无效或过期。</td></tr>
+    <tr><td>402</td><td><code>budget_exceeded</code></td><td>超出每日/每周/每月预算（仅付费调用）。</td></tr>
+    <tr><td>404</td><td><code>model_not_found</code></td><td>未知模型 ID / 未知路径。</td></tr>
+    <tr><td>502</td><td><code>upstream_error</code></td><td>真实模型上游不可用或返回错误；2.0 不回退。</td></tr>
+  </table></div>
+  <p>当前没有独立的 RPM/TPM 速率限制；主要限制来自预算、上游容量与超时。请求失败时的计费以响应中的 <code>xai_billing</code> 为准。</p>
+</section>
+
+<section class="doc-section" id="faq">
+  <h2>常见问题</h2>
+  <h3>为什么聊天不扣费，但 API 调用扣费？</h3>
+  <p>AI 聊天（Vitual XRing / XAI Desktop 云端）在限免期内使用 VTX 会话 Token + <code>X-XAI-Channel: chat</code>，属于限免通道；API Key 调用与普通 <code>/v1</code> 调用属于开发 API，按字符计费。Anthropic 接口始终计费。</p>
+  <h3>1b 什么时候可用？</h3>
+  <p><code>xring-ai2.0:1b</code> 需要 Qwen3.5-2B 基座，目前还没有训练/发布，因此不在 <code>/v1/models</code> 中，请求返回 400。当前 <code>0.5b</code> / <code>0.8b</code> 都基于 Qwen3.5-0.8B，不是 1B 参数模型。</p>
+  <h3>为什么 2.0 有时返回 502？</h3>
+  <p>2.0 请求由本机 llama.cpp 实例经隧道提供。本机关机、休眠、隧道断开会返回 502；Worker 不会用 Workers AI 冒充 2.0。legacy 1.0 在同样情况下可能回退到 Workers AI（<code>xai_backend=workers-ai</code>）。</p>
+  <h3>流式响应为什么一次才收到内容？</h3>
+  <p>当前 Worker 先等上游完整生成回答，再按 SSE 格式一次性发送内容 delta；它仍兼容流式客户端，但不是逐 token 输出。</p>
+  <h3>免费聊天会记录用量吗？</h3>
+  <p>不会。用量 API 与控制台趋势图只包含付费记录。<code>/api/me/usage</code> 默认返回最近 30 天。</p>
+</section>
+</template>
+
+<template id="doc-en">
+<div class="doc-hero">
+  <h1>XAI API Documentation</h1>
+  <p>Cloud API for XRing AI 2.0 (Beta) and legacy 1.0. OpenAI Chat Completions and Anthropic Messages compatible, with SSE streaming, built-in web tools, API keys, usage and budgets.<span class="badge">Beta</span></p>
+</div>
+
+<section class="doc-section" id="overview">
+  <h2>Overview</h2>
+  <p>XAI is XRing's cloud model service. The base URL is <code>https://xai.caldson.us.ci/v1/</code> and the console is at <a href="/index.html">/index.html</a>. Use any OpenAI-compatible SDK with <code>/v1/chat/completions</code>, or the Anthropic format at <code>/v1/messages</code>.</p>
+  <p>Current catalog (authoritative: <code>GET /v1/models</code>):</p>
+  <div class="table-wrap"><table>
+    <tr><th>Model ID</th><th>Name / status</th><th>Notes</th></tr>
+    <tr><td><code>xring-ai2.0:0.5b</code></td><td>XRing AI 2.0 0.5B · default · Beta</td><td>Qwen3.5-0.8B base + 16-step CPU LoRA (basic data). The tier name is not the real parameter count.</td></tr>
+    <tr><td><code>xring-ai2.0:0.8b</code></td><td>XRing AI 2.0 0.8B · Beta</td><td>Same base + medium data 16-step PoC; used by the Vitual XRing chat.</td></tr>
+    <tr><td><code>xring-ai1.0:0.8b</code></td><td>XRing AI 1.0 0.8B · legacy</td><td>Previous model; may fall back to Workers AI (<code>xai_backend=workers-ai</code>) when upstream is unavailable.</td></tr>
+    <tr><td><code>xring-ai2.0:1b</code></td><td>Planned · not released</td><td>Intended Qwen3.5-2B base. No weights yet; requests return 400 <code>model_not_available</code>.</td></tr>
+  </table></div>
+  <div class="callout warn"><strong>Beta quality:</strong> both released 2.0 models are 16-step CPU LoRA proofs of concept and are not converged; quality is unstable (complex SQL or Japanese can be wrong). Evaluate them before production use. Note that <code>0.5b</code> and <code>0.8b</code> are product tiers; both actually run Qwen3.5-0.8B (~752M parameters).</div>
+  <ul>
+    <li><strong>Chat:</strong> OpenAI Chat Completions and Anthropic Messages with multi-turn messages.</li>
+    <li><strong>Streaming:</strong> <code>stream:true</code> returns SSE (the current implementation sends one content delta after the full answer is ready; see “Streaming”).</li>
+    <li><strong>Tools:</strong> built-in <code>web-search</code> / <code>web-fetch</code>; results are reported in <code>xai_tool_events</code>.</li>
+    <li><strong>Billing:</strong> AI chat is free until 2027-01-10 23:59:59 (Asia/Shanghai); developer API usage is charged per character. See “Pricing”.</li>
+    <li><strong>Operations:</strong> API key create/delete, usage queries, daily/weekly/monthly budgets; <code>GET /health</code> reports the version, default model and model catalog.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="quickstart">
+  <h2>Quick start</h2>
+  <ol>
+    <li>Sign in to the <a href="/index.html">console</a>. For the developer API, create an API key starting with <code>xai_</code> under <strong>API Keys</strong>. The full key is shown only once.</li>
+    <li>Set environment variables: <code>XAI_BASE=https://xai.caldson.us.ci</code> and <code>XAI_TOKEN=your API key</code>. API key calls are always billed as developer API usage.</li>
+    <li>Send your first chat request:</li>
+  </ol>
+  <div class="code-slot" data-code="quickstart"></div>
+  <p>On success you receive an OpenAI-style <code>chat.completion</code>. <code>choices[0].message.content</code> is the answer; <code>xai_billing</code> describes the charge and <code>xai_backend</code> identifies the actual backend (<code>upstream</code> or <code>workers-ai</code>).</p>
+  <pre><code>{
+  "id": "chatcmpl-...",
+  "object": "chat.completion",
+  "model": "xring-ai2.0:0.5b",
+  "choices": [{"index": 0, "message": {"role": "assistant", "content": "..."}, "finish_reason": "stop"}],
+  "usage": {"prompt_tokens": 123, "completion_tokens": 45, "total_tokens": 168},
+  "xai_billing": {"free": false, "charge_cents": 9, "charge": "0.09", "title": "XRing AI 2.0", "billed": true},
+  "xai_backend": "upstream",
+  "xai_tool_events": []
+}</code></pre>
+  <div class="callout"><strong>Free chat:</strong> The Vitual XRing chat page and XAI Desktop cloud requests use a <strong>VTX session token</strong> together with <code>X-XAI-Channel: chat</code> and are free during the promotion. API keys are always billed. For your own application, use an API key; <code>X-XAI-Channel: chat</code> is intended for first-party chat clients and must not be used to bypass billing.</div>
+</section>
+
+<section class="doc-section" id="auth">
+  <h2>Authentication</h2>
+  <p>Every request needs a token. Use either header:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Header</th><th>Value</th><th>Purpose</th></tr>
+    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>Recommended; a VTX session token or an <code>xai_</code> API key.</td></tr>
+    <tr><td><code>x-api-key</code></td><td><code>&lt;token&gt;</code></td><td>Anthropic SDK / compatible clients.</td></tr>
+    <tr><td><code>X-XAI-Channel</code></td><td><code>chat</code></td><td>First-party chat clients only; with a VTX session token it enables free chat.</td></tr>
+  </table></div>
+  <ul>
+    <li><strong>VTX session token:</strong> obtained after signing in to Vitual XRing / the XAI console. With <code>X-XAI-Channel: chat</code> it is free during the promotion; without it, or on Anthropic endpoints, it is billed as developer API usage.</li>
+    <li><strong>API key:</strong> starts with <code>xai_</code> and is created in the console. API key calls are always billed and never qualify for free chat.</li>
+  </ul>
+  <div class="callout warn"><strong>Security:</strong> never commit API keys or VTX tokens, and do not put an API key in browser code (CORS allows all origins). Use the first-party chat channel in browsers, or proxy requests through your own backend.</div>
+  <p>Missing, invalid or expired tokens return HTTP 401.</p>
+</section>
+
+<section class="doc-section" id="models">
+  <h2>Models and aliases</h2>
+  <p><code>GET /v1/models</code> lists the three available IDs. Select a model with the <code>model</code> field:</p>
+  <div class="code-slot" data-code="models"></div>
+  <div class="table-wrap"><table>
+    <tr><th>Request model</th><th>Resolved ID</th></tr>
+    <tr><td><code>xring-ai2.0</code>, <code>xring-ai2.0:latest</code>, <code>xring-ai2.0:0.5</code></td><td><code>xring-ai2.0:0.5b</code></td></tr>
+    <tr><td><code>xring-ai2.0:0.8</code></td><td><code>xring-ai2.0:0.8b</code></td></tr>
+    <tr><td><code>xring-ai1.0</code>, <code>xring-ai1.0:latest</code></td><td><code>xring-ai1.0:0.8b</code></td></tr>
+    <tr><td>Anything else</td><td>Must be a released ID; unknown models return 404 <code>model_not_found</code>.</td></tr>
+  </table></div>
+  <p>If <code>model</code> is omitted, it defaults to <code>xring-ai2.0:0.5b</code>. Failure behavior:</p>
+  <ul>
+    <li><code>xring-ai2.0:*</code> upstream unavailable → HTTP 502 <code>upstream_error</code>; there is <strong>no</strong> Workers AI fallback for 2.0.</li>
+    <li><code>xring-ai1.0:0.8b</code> may fall back to Workers AI; inspect <code>xai_backend</code> (<code>workers-ai</code>).</li>
+    <li><code>xring-ai2.0:1b</code> → HTTP 400 <code>model_not_available</code> (“not released / not trained”).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="pricing">
+  <h2>Pricing</h2>
+  <h3>Free AI chat</h3>
+  <p><strong>Free until:</strong> <code>2027-01-10T23:59:59+08:00</code> (Asia/Shanghai). A request is free only when all of these hold:</p>
+  <ul>
+    <li>it uses a <strong>VTX session token</strong> (not an <code>xai_</code> API key);</li>
+    <li>it sends <code>X-XAI-Channel: chat</code>;</li>
+    <li>it targets OpenAI <code>/v1/chat/completions</code>. Anthropic <code>/v1/messages</code> is always billed.</li>
+  </ul>
+  <p>Free responses include <code>xai_billing.free = true</code>, <code>charge = "0.00"</code> and <code>title = "XRing AI 2.0 限时免费"</code> (legacy: <code>XRing AI 1.0 限时免费</code>). Free calls do not debit VTX, do not check budgets, and are not stored as API usage; they never appear in the usage API or console charts.</p>
+  <h3>Developer API</h3>
+  <ul>
+    <li>Input: <strong>0.05 VTX per character</strong>; output: <strong>0.05 VTX per character</strong>.</li>
+    <li>Characters are counted on the text sent by the client / returned by the model (Unicode characters). Worker-injected identity and billing context is not counted.</li>
+    <li>Totals round up to <strong>0.01 VTX</strong> (minimum charge 0.01 VTX).</li>
+    <li>There is currently <strong>no peak/off-peak pricing</strong>; <code>peak</code> is kept for compatibility and <code>factor</code> is always 1.</li>
+    <li>Anthropic <code>/v1/messages</code> is always billed.</li>
+    <li>Example: 10 input characters + 20 output characters → (10 + 20) × 0.05 = <strong>1.50 VTX</strong>; 1 + 1 characters → 0.10 VTX.</li>
+  </ul>
+  <p>Charge titles are <code>XRing AI 2.0</code> or <code>XRing AI 1.0</code> for paid calls, and the corresponding “限时免费” title during the free chat promotion. <code>xai_billing</code> fields:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Field</th><th>Meaning</th></tr>
+    <tr><td><code>free</code></td><td>Whether this call used the free chat promotion.</td></tr>
+    <tr><td><code>free_until</code></td><td>Promotion end time (ISO 8601).</td></tr>
+    <tr><td><code>peak</code> / <code>factor</code></td><td>Compatibility fields; currently <code>peak=false</code>, <code>factor=1</code>.</td></tr>
+    <tr><td><code>input_cost</code> / <code>output_cost</code> / <code>total</code></td><td>Input, output and total cost in VTX.</td></tr>
+    <tr><td><code>charge_cents</code> / <code>charge</code></td><td>Actual charge (cents / string with 2 decimals).</td></tr>
+    <tr><td><code>billed</code> / <code>skipped</code></td><td>Whether a charge was made / skipped (zero cost or free).</td></tr>
+    <tr><td><code>title</code> / <code>description</code></td><td>Charge title and description.</td></tr>
+    <tr><td><code>error</code></td><td>Billing error, if any.</td></tr>
+  </table></div>
+  <div class="callout"><strong>Budgets:</strong> daily/weekly/monthly budgets apply only to <strong>paid</strong> calls and are checked before each paid call. Exceeding them returns HTTP 402 <code>budget_exceeded</code>. Free chat skips budget checks. Budgets are in VTX; 0 means unlimited.</div>
+</section>
+
+<section class="doc-section" id="openai">
+  <h2>OpenAI Chat Completions</h2>
+  <div class="endpoint"><span class="method post">POST</span><code>/v1/chat/completions</code></div>
+  <div class="table-wrap"><table>
+    <tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+    <tr><td><code>model</code></td><td>string</td><td>Available model ID or alias; defaults to <code>xring-ai2.0:0.5b</code>.</td></tr>
+    <tr><td><code>messages</code></td><td>array</td><td>Required. OpenAI message format: <code>system</code> / <code>user</code> / <code>assistant</code> / <code>tool</code>.</td></tr>
+    <tr><td><code>max_tokens</code></td><td>number</td><td>Default 512; <code>max_completion_tokens</code> is also accepted.</td></tr>
+    <tr><td><code>temperature</code></td><td>number</td><td>Default 0.7.</td></tr>
+    <tr><td><code>stream</code></td><td>boolean</td><td>When true, returns SSE; see “Streaming”.</td></tr>
+    <tr><td><code>tools</code></td><td>array</td><td>Optional. When omitted the Worker injects built-in web-search/web-fetch tools. The server-side tool loop executes only those two built-in tools.</td></tr>
+  </table></div>
+  <p>Non-streaming response:</p>
+  <ul>
+    <li><code>id</code>, <code>object</code>, <code>created</code>, <code>model</code> (resolved ID).</li>
+    <li><code>choices[0].message.content</code>, <code>finish_reason</code>.</li>
+    <li><code>usage</code>: <code>prompt_tokens</code>, <code>completion_tokens</code>, <code>total_tokens</code>.</li>
+    <li><code>xai_billing</code>, <code>xai_backend</code>, <code>xai_tool_events</code>.</li>
+  </ul>
+  <p>For multi-turn chat, append the previous assistant message to <code>messages</code>:</p>
+  <pre><code>{
+  "model": "xring-ai2.0:0.5b",
+  "messages": [
+    {"role": "user", "content": "Introduce Python in one sentence"},
+    {"role": "assistant", "content": "Python is a general-purpose programming language."},
+    {"role": "user", "content": "What is it good for?"}
+  ],
+  "max_tokens": 256
+}</code></pre>
+  <p>Errors use the OpenAI shape: <code>{"error":{"message":"...","type":"..."}}</code>.</p>
+</section>
+
+<section class="doc-section" id="streaming">
+  <h2>Streaming (SSE)</h2>
+  <p>With <code>"stream": true</code> the response is <code>text/event-stream</code>. Each event is a <code>data: </code> line, ending with <code>data: [DONE]</code>. The order is:</p>
+  <ol>
+    <li>a <code>chat.completion.chunk</code> with <code>delta.role="assistant"</code> and the full <code>delta.content</code>;</li>
+    <li>a <code>chat.completion.chunk</code> with <code>finish_reason="stop"</code> and <code>usage</code>;</li>
+    <li>an <code>object:"xai.billing"</code> event carrying <code>xai_billing</code>, <code>xai_backend</code> and <code>xai_tool_events</code>;</li>
+    <li><code>[DONE]</code>.</li>
+  </ol>
+  <div class="callout warn"><strong>Implementation note:</strong> the upstream (local llama.cpp) call is non-streaming. The Worker waits for the complete answer and then sends one content delta; it is not token-by-token streaming. Clients should still accumulate <code>delta.content</code> as standard SSE so they keep working if true streaming is enabled later.</div>
+  <div class="code-slot" data-code="stream"></div>
+</section>
+
+<section class="doc-section" id="tools">
+  <h2>Tools (web-search / web-fetch)</h2>
+  <p>If the request has no explicit <code>tools</code> and <code>XAI_TOOLS_DEFAULT</code> is not <code>"false"</code>, the Worker injects two built-in tools:</p>
+  <ul>
+    <li><code>web-search</code>: <code>query</code> (string), <code>count</code> (default 6).</li>
+    <li><code>web-fetch</code>: <code>url</code> (string), <code>max_chars</code> (default 8000).</li>
+  </ul>
+  <p>The tool loop runs up to 4 rounds; each invocation and result is reported in <code>xai_tool_events</code> (with <code>tool</code>, <code>status</code>, <code>args</code>, query/URL/result/error, etc.):</p>
+  <div class="code-slot" data-code="tools"></div>
+  <div class="callout warn"><strong>Custom tools:</strong> the server-side executor recognizes only the built-in <code>web-search</code> / <code>web-fetch</code>; other tool names yield an <code>unknown tool</code> result. Implement custom function calling in your own application/proxy. The 2.0 Beta models also do not call tools reliably every time.</div>
+</section>
+
+<section class="doc-section" id="anthropic">
+  <h2>Anthropic Messages</h2>
+  <div class="endpoint"><span class="method post">POST</span><code>/v1/messages</code></div>
+  <p>Anthropic-style requests and responses are supported for use with Anthropic SDKs. Send <code>anthropic-version</code> (recommended: <code>2023-06-01</code>) and authenticate with <code>x-api-key</code> or <code>Authorization: Bearer</code>. This endpoint is always billed as developer API usage, <strong>never free chat</strong>, and it does <strong>not</strong> support streaming (a <code>stream:true</code> request is returned as ordinary JSON).</p>
+  <div class="table-wrap"><table>
+    <tr><th>Parameter</th><th>Description</th></tr>
+    <tr><td><code>model</code></td><td>Available model ID or alias; defaults to <code>xring-ai2.0:0.5b</code>.</td></tr>
+    <tr><td><code>messages</code></td><td>Required; string content or blocks such as text / tool_result / tool_use.</td></tr>
+    <tr><td><code>system</code></td><td>Optional; string or array of text blocks.</td></tr>
+    <tr><td><code>max_tokens</code></td><td>Default 512.</td></tr>
+    <tr><td><code>temperature</code></td><td>Default 0.7.</td></tr>
+    <tr><td><code>tools</code></td><td>Optional; Anthropic tool definitions are converted to OpenAI function tools. The server still executes only built-in web tools.</td></tr>
+  </table></div>
+  <p>The response has <code>type:"message"</code> with <code>content</code> blocks (<code>text</code>, or <code>tool_use</code> when the model calls a tool), <code>stop_reason</code>, <code>usage</code>, and the extension fields <code>xai_billing</code>, <code>xai_backend</code>, <code>xai_tool_events</code>.</p>
+  <div class="code-slot" data-code="anthropic"></div>
+</section>
+
+<section class="doc-section" id="usage">
+  <h2>Usage</h2>
+  <div class="endpoint"><span class="method get">GET</span><code>/api/me/usage</code></div>
+  <p>Requires a VTX session token or API key. Query parameters: <code>range</code> is one of <code>24h</code>, <code>7d</code>, <code>30d</code> (default), <code>1y</code>, <code>custom</code>; for custom, pass <code>from</code> / <code>to</code> as millisecond timestamps.</p>
+  <p>Returns <code>ok</code>, <code>range</code>, <code>from</code>, <code>to</code>, <code>summary</code> (<code>total_cost</code>, <code>total_tokens</code>, <code>prompt_tokens</code>, <code>completion_tokens</code>, <code>today_cost</code>, <code>all_time_cost</code>, <code>count</code>), <code>budget</code>, <code>balance</code>, <code>username</code> and <code>records</code>. Each record includes <code>at</code>, <code>time</code> (Asia/Shanghai string), <code>model</code>, <code>prompt_tokens</code>, <code>completion_tokens</code>, <code>input_chars</code>, <code>output_chars</code>, <code>cost</code>, <code>cost_cents</code>, <code>billed</code>, etc.</p>
+  <div class="callout"><strong>Paid records only:</strong> free AI chat is not recorded, so <code>records</code>, <code>summary</code> and console charts cover paid developer API calls only. Records are returned newest first.</div>
+  <div class="code-slot" data-code="usage"></div>
+</section>
+
+<section class="doc-section" id="budget">
+  <h2>Budgets</h2>
+  <div class="endpoint"><span class="method get">GET</span><code>/api/me/budget</code></div>
+  <div class="endpoint"><span class="method post">POST</span><code>/api/me/budget</code></div>
+  <p>Read or set daily/weekly/monthly budgets in VTX (<code>0</code> means unlimited). Response: <code>{"ok":true,"budget":{"daily":5,"weekly":20,"monthly":50}}</code>. Budgets constrain paid calls only; exceeding them returns HTTP 402 <code>budget_exceeded</code> (Anthropic: <code>rate_limit_error</code>). Free chat is unaffected.</p>
+  <div class="code-slot" data-code="budget"></div>
+</section>
+
+<section class="doc-section" id="keys">
+  <h2>API key management</h2>
+  <p>Management endpoints require a VTX session token. The list returns only non-deleted keys. <strong>Deletion is permanent</strong>: a deleted key stops working immediately, disappears from the list, and cannot be restored.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+    <tr><td><span class="method get">GET</span></td><td><code>/api/me/apikeys</code></td><td>List the user's keys (non-deleted only).</td></tr>
+    <tr><td><span class="method post">POST</span></td><td><code>/api/me/apikeys</code></td><td>Create; body <code>{"name":"my-app"}</code>. The full key is returned only at creation.</td></tr>
+    <tr><td><span class="method delete">DELETE</span></td><td><code>/api/me/apikeys/{id}</code></td><td>Hard delete; returns <code>{"ok":true,"deleted":"&lt;id&gt;"}</code>.</td></tr>
+  </table></div>
+  <div class="code-slot" data-code="keys"></div>
+</section>
+
+<section class="doc-section" id="errors">
+  <h2>Errors</h2>
+  <p>OpenAI endpoints use <code>{"error":{"message":"...","type":"..."}}</code>; Anthropic uses <code>{"type":"error","error":{"type":"...","message":"..."}}</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>HTTP</th><th>type / scenario</th><th>Description</th></tr>
+    <tr><td>400</td><td><code>bad_request</code></td><td>Missing <code>messages</code>, invalid JSON, etc.</td></tr>
+    <tr><td>400</td><td><code>model_not_available</code></td><td>Unreleased models such as <code>xring-ai2.0:1b</code>.</td></tr>
+    <tr><td>401</td><td><code>unauthorized</code> / <code>authentication_error</code></td><td>Missing, invalid or expired token.</td></tr>
+    <tr><td>402</td><td><code>budget_exceeded</code></td><td>Daily/weekly/monthly budget exceeded (paid calls only).</td></tr>
+    <tr><td>404</td><td><code>model_not_found</code></td><td>Unknown model ID or path.</td></tr>
+    <tr><td>502</td><td><code>upstream_error</code></td><td>Real model upstream unavailable or failed; 2.0 does not fall back.</td></tr>
+  </table></div>
+  <p>There are no separate RPM/TPM rate limits today; practical limits come from budgets, upstream capacity and timeouts. On failures, billing is reflected in <code>xai_billing</code>.</p>
+</section>
+
+<section class="doc-section" id="faq">
+  <h2>FAQ</h2>
+  <h3>Why is chat free but API calls billed?</h3>
+  <p>AI chat (Vitual XRing / XAI Desktop cloud) uses a VTX session token plus <code>X-XAI-Channel: chat</code> during the promotion. API key calls and ordinary <code>/v1</code> calls are developer API usage, charged per character. Anthropic endpoints are always billed.</p>
+  <h3>When will 1b be available?</h3>
+  <p><code>xring-ai2.0:1b</code> requires the Qwen3.5-2B base and has not been trained or released, so it is not in <code>/v1/models</code> and requests return 400. Both current <code>0.5b</code> and <code>0.8b</code> run Qwen3.5-0.8B; they are not 1B-parameter models.</p>
+  <h3>Why does 2.0 sometimes return 502?</h3>
+  <p>2.0 is served by local llama.cpp instances through a tunnel. If the host is off/asleep or the tunnel drops, the Worker returns 502 instead of disguising Workers AI as 2.0. Legacy 1.0 may fall back to Workers AI in the same situation (<code>xai_backend=workers-ai</code>).</p>
+  <h3>Why does streaming arrive all at once?</h3>
+  <p>The Worker waits for the complete upstream answer and then sends the content as one SSE delta. It remains stream-compatible but is not token-by-token.</p>
+  <h3>Does free chat count toward usage?</h3>
+  <p>No. The usage API and console charts contain paid records only. <code>/api/me/usage</code> defaults to the last 30 days.</p>
+</section>
+</template>
+
+<template id="doc-ja">
+<div class="doc-hero">
+  <h1>XAI API ドキュメント</h1>
+  <p>XRing AI 2.0（Beta）および legacy 1.0 のクラウド API。OpenAI Chat Completions と Anthropic Messages に対応し、SSE ストリーミング、組み込み Web ツール、API キー、使用量、予算管理を提供します。<span class="badge">Beta</span></p>
+</div>
+
+<section class="doc-section" id="overview">
+  <h2>概要</h2>
+  <p>XAI は XRing のクラウドモデルサービスです。ベース URL は <code>https://xai.caldson.us.ci/v1/</code>、コンソールは <a href="/index.html">/index.html</a> です。OpenAI 互換 SDK で <code>/v1/chat/completions</code> を呼び出すか、Anthropic 形式の <code>/v1/messages</code> を利用できます。</p>
+  <p>現在のモデル一覧（最新情報は <code>GET /v1/models</code>）：</p>
+  <div class="table-wrap"><table>
+    <tr><th>モデル ID</th><th>名前 / 状態</th><th>説明</th></tr>
+    <tr><td><code>xring-ai2.0:0.5b</code></td><td>XRing AI 2.0 0.5B · デフォルト · Beta</td><td>Qwen3.5-0.8B ベース + 16 ステップ CPU LoRA（basic データ）。製品グレード名であり実パラメータ数ではありません。</td></tr>
+    <tr><td><code>xring-ai2.0:0.8b</code></td><td>XRing AI 2.0 0.8B · Beta</td><td>同じベース + medium データの 16 ステップ PoC。Vitual XRing のチャットで使用。</td></tr>
+    <tr><td><code>xring-ai1.0:0.8b</code></td><td>XRing AI 1.0 0.8B · legacy</td><td>旧モデル。上流障害時は Workers AI にフォールバックする場合があります（<code>xai_backend=workers-ai</code>）。</td></tr>
+    <tr><td><code>xring-ai2.0:1b</code></td><td>計画中 · 未リリース</td><td>Qwen3.5-2B を想定。まだ重みがなく、リクエストは 400 <code>model_not_available</code> を返します。</td></tr>
+  </table></div>
+  <div class="callout warn"><strong>Beta 品質について：</strong>公開済みの 2.0 モデルは 16 ステップ CPU LoRA の PoC で、収束していません。複雑な SQL や日本語で誤りが出ることがあります。本番投入前に評価してください。<code>0.5b</code> / <code>0.8b</code> は製品グレード名で、実際はどちらも Qwen3.5-0.8B（約 752M パラメータ）です。</div>
+  <ul>
+    <li><strong>チャット：</strong>OpenAI Chat Completions / Anthropic Messages、マルチターン対応。</li>
+    <li><strong>ストリーミング：</strong><code>stream:true</code> で SSE を返します（現実装は回答完成後に 1 つの content delta を送信。詳細は「ストリーミング」）。</li>
+    <li><strong>ツール：</strong>組み込み <code>web-search</code> / <code>web-fetch</code>。結果は <code>xai_tool_events</code> に記録。</li>
+    <li><strong>料金：</strong>AI チャットは 2027-01-10 23:59:59（Asia/Shanghai）まで無料。開発 API は文字数課金。</li>
+    <li><strong>管理：</strong>API キー作成/削除、使用量照会、日次/週次/月次予算。<code>GET /health</code> はバージョン、デフォルトモデル、モデル一覧を返します。</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="quickstart">
+  <h2>クイックスタート</h2>
+  <ol>
+    <li><a href="/index.html">コンソール</a>にログインします。開発 API を使う場合は <strong>API Keys</strong> で <code>xai_</code> で始まる API キーを作成します。完全なキーは作成時に一度だけ表示されます。</li>
+    <li>環境変数を設定します：<code>XAI_BASE=https://xai.caldson.us.ci</code>、<code>XAI_TOKEN=API キー</code>。API キーでの呼び出しは常に開発 API として課金されます。</li>
+    <li>最初のチャットリクエストを送信します：</li>
+  </ol>
+  <div class="code-slot" data-code="quickstart"></div>
+  <p>成功すると OpenAI 形式の <code>chat.completion</code> が返ります。<code>choices[0].message.content</code> が回答、<code>xai_billing</code> が課金情報、<code>xai_backend</code> が実際のバックエンド（<code>upstream</code> または <code>workers-ai</code>）を示します。</p>
+  <pre><code>{
+  "id": "chatcmpl-...",
+  "object": "chat.completion",
+  "model": "xring-ai2.0:0.5b",
+  "choices": [{"index": 0, "message": {"role": "assistant", "content": "..."}, "finish_reason": "stop"}],
+  "usage": {"prompt_tokens": 123, "completion_tokens": 45, "total_tokens": 168},
+  "xai_billing": {"free": false, "charge_cents": 9, "charge": "0.09", "title": "XRing AI 2.0", "billed": true},
+  "xai_backend": "upstream",
+  "xai_tool_events": []
+}</code></pre>
+  <div class="callout"><strong>無料チャット：</strong>Vitual XRing のチャットページと XAI Desktop のクラウドリクエストは、<strong>VTX セッショントークン</strong>と <code>X-XAI-Channel: chat</code> を使い、キャンペーン期間中は無料です。API キーは常に課金されます。自分のアプリから呼ぶ場合は API キーを使用してください。<code>X-XAI-Channel: chat</code> はファーストパーティのチャットクライアント向けであり、課金回避に使用してはいけません。</div>
+</section>
+
+<section class="doc-section" id="auth">
+  <h2>認証</h2>
+  <p>すべてのリクエストにトークンが必要です。次のいずれかのヘッダーを使用します：</p>
+  <div class="table-wrap"><table>
+    <tr><th>ヘッダー</th><th>値</th><th>用途</th></tr>
+    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>推奨。VTX セッショントークンまたは <code>xai_</code> API キー。</td></tr>
+    <tr><td><code>x-api-key</code></td><td><code>&lt;token&gt;</code></td><td>Anthropic SDK / 互換クライアント。</td></tr>
+    <tr><td><code>X-XAI-Channel</code></td><td><code>chat</code></td><td>ファーストパーティのチャットクライアント専用。VTX セッショントークンと併用で無料チャット。</td></tr>
+  </table></div>
+  <ul>
+    <li><strong>VTX セッショントークン：</strong>Vitual XRing / XAI コンソールのログイン後に取得。<code>X-XAI-Channel: chat</code> を付けると期間中は無料、付けない場合や Anthropic では通常課金。</li>
+    <li><strong>API キー：</strong><code>xai_</code> で始まり、コンソールで作成。常に課金され、無料チャットの対象外です。</li>
+  </ul>
+  <div class="callout warn"><strong>セキュリティ：</strong>API キーや VTX トークンを Git にコミットしないでください。CORS は全オリジンを許可するため、ブラウザのコードに API キーを置かないでください。ブラウザではファーストパーティのチャット経路を使うか、自前のバックエンド経由で呼び出してください。</div>
+  <p>トークンがない、無効、期限切れの場合は HTTP 401 を返します。</p>
+</section>
+
+<section class="doc-section" id="models">
+  <h2>モデルとエイリアス</h2>
+  <p><code>GET /v1/models</code> は利用可能な 3 つの ID を返します。<code>model</code> フィールドで選択します：</p>
+  <div class="code-slot" data-code="models"></div>
+  <div class="table-wrap"><table>
+    <tr><th>リクエストの model</th><th>解決後の ID</th></tr>
+    <tr><td><code>xring-ai2.0</code>、<code>xring-ai2.0:latest</code>、<code>xring-ai2.0:0.5</code></td><td><code>xring-ai2.0:0.5b</code></td></tr>
+    <tr><td><code>xring-ai2.0:0.8</code></td><td><code>xring-ai2.0:0.8b</code></td></tr>
+    <tr><td><code>xring-ai1.0</code>、<code>xring-ai1.0:latest</code></td><td><code>xring-ai1.0:0.8b</code></td></tr>
+    <tr><td>その他</td><td>公開済み ID が必要。未知のモデルは 404 <code>model_not_found</code>。</td></tr>
+  </table></div>
+  <p><code>model</code> を省略すると <code>xring-ai2.0:0.5b</code> が使用されます。障害時の動作：</p>
+  <ul>
+    <li><code>xring-ai2.0:*</code> の上流障害 → HTTP 502 <code>upstream_error</code>。2.0 は Workers AI に<strong>フォールバックしません</strong>。</li>
+    <li><code>xring-ai1.0:0.8b</code> は Workers AI にフォールバックする場合があります（<code>xai_backend=workers-ai</code>）。</li>
+    <li><code>xring-ai2.0:1b</code> → HTTP 400 <code>model_not_available</code>（未公開 / 未学習）。</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="pricing">
+  <h2>料金</h2>
+  <h3>AI チャット無料キャンペーン</h3>
+  <p><strong>無料期限：</strong><code>2027-01-10T23:59:59+08:00</code>（Asia/Shanghai）。以下のすべてを満たす場合のみ無料です：</p>
+  <ul>
+    <li><strong>VTX セッショントークン</strong>を使用（<code>xai_</code> API キーではない）；</li>
+    <li><code>X-XAI-Channel: chat</code> を送信；</li>
+    <li>OpenAI <code>/v1/chat/completions</code> を呼び出す。Anthropic <code>/v1/messages</code> は常に課金。</li>
+  </ul>
+  <p>無料の応答は <code>xai_billing.free = true</code>、<code>charge = "0.00"</code>、<code>title = "XRing AI 2.0 限时免费"</code>（legacy は <code>XRing AI 1.0 限时免费</code>）を含みます。無料呼び出しは VTX を消費せず、予算チェックもなく、API 使用量にも記録されず、使用量 API やコンソールのグラフにも表示されません。</p>
+  <h3>開発 API</h3>
+  <ul>
+    <li>入力：<strong>0.05 VTX / 文字</strong>、出力：<strong>0.05 VTX / 文字</strong>。</li>
+    <li>文字数はクライアントが送信したテキスト／モデルが返したテキスト（Unicode 文字）で計算。Worker が注入する Identity・課金コンテキストは含みません。</li>
+    <li>合計は <strong>0.01 VTX</strong> 単位で切り上げ（最低 0.01 VTX）。</li>
+    <li>現在<strong>ピーク/オフピークの差はありません</strong>。<code>peak</code> は互換用、<code>factor</code> は常に 1。</li>
+    <li>Anthropic <code>/v1/messages</code> は常に課金。</li>
+    <li>例：入力 10 文字 + 出力 20 文字 → (10 + 20) × 0.05 = <strong>1.50 VTX</strong>。1 + 1 文字 → 0.10 VTX。</li>
+  </ul>
+  <p>課金タイトルは有料呼び出しで <code>XRing AI 2.0</code> / <code>XRing AI 1.0</code>、無料期間中は対応する「限时免费」タイトルです。<code>xai_billing</code> のフィールド：</p>
+  <div class="table-wrap"><table>
+    <tr><th>フィールド</th><th>説明</th></tr>
+    <tr><td><code>free</code></td><td>無料チャット適用か。</td></tr>
+    <tr><td><code>free_until</code></td><td>無料期限（ISO 8601）。</td></tr>
+    <tr><td><code>peak</code> / <code>factor</code></td><td>互換用。現在 <code>peak=false</code>、<code>factor=1</code>。</td></tr>
+    <tr><td><code>input_cost</code> / <code>output_cost</code> / <code>total</code></td><td>入力・出力・合計（VTX）。</td></tr>
+    <tr><td><code>charge_cents</code> / <code>charge</code></td><td>実際の課金額（セント / 小数 2 桁文字列）。</td></tr>
+    <tr><td><code>billed</code> / <code>skipped</code></td><td>課金実施 / スキップ（0 円または無料）。</td></tr>
+    <tr><td><code>title</code> / <code>description</code></td><td>課金タイトルと説明。</td></tr>
+    <tr><td><code>error</code></td><td>課金エラー（あれば）。</td></tr>
+  </table></div>
+  <div class="callout"><strong>予算：</strong>日次/週次/月次予算は<strong>有料</strong>呼び出しのみに適用され、各有料呼び出しの前にチェックされます。超過すると HTTP 402 <code>budget_exceeded</code>。無料チャットは予算チェックをスキップします。単位は VTX、0 は無制限。</div>
+</section>
+
+<section class="doc-section" id="openai">
+  <h2>OpenAI Chat Completions</h2>
+  <div class="endpoint"><span class="method post">POST</span><code>/v1/chat/completions</code></div>
+  <div class="table-wrap"><table>
+    <tr><th>パラメータ</th><th>型</th><th>説明</th></tr>
+    <tr><td><code>model</code></td><td>string</td><td>利用可能な ID またはエイリアス。省略時は <code>xring-ai2.0:0.5b</code>。</td></tr>
+    <tr><td><code>messages</code></td><td>array</td><td>必須。OpenAI 形式：<code>system</code> / <code>user</code> / <code>assistant</code> / <code>tool</code>。</td></tr>
+    <tr><td><code>max_tokens</code></td><td>number</td><td>デフォルト 512。<code>max_completion_tokens</code> も可。</td></tr>
+    <tr><td><code>temperature</code></td><td>number</td><td>デフォルト 0.7。</td></tr>
+    <tr><td><code>stream</code></td><td>boolean</td><td>true で SSE。詳細は「ストリーミング」。</td></tr>
+    <tr><td><code>tools</code></td><td>array</td><td>任意。省略時は組み込み web-search/web-fetch を自動注入。サーバー側で実行するのはこの 2 つのみ。</td></tr>
+  </table></div>
+  <p>非ストリーミング応答：</p>
+  <ul>
+    <li><code>id</code>、<code>object</code>、<code>created</code>、<code>model</code>（解決後の ID）。</li>
+    <li><code>choices[0].message.content</code>、<code>finish_reason</code>。</li>
+    <li><code>usage</code>：<code>prompt_tokens</code>、<code>completion_tokens</code>、<code>total_tokens</code>。</li>
+    <li><code>xai_billing</code>、<code>xai_backend</code>、<code>xai_tool_events</code>。</li>
+  </ul>
+  <p>マルチターンは前の assistant メッセージを <code>messages</code> に追加します：</p>
+  <pre><code>{
+  "model": "xring-ai2.0:0.5b",
+  "messages": [
+    {"role": "user", "content": "Python を一文で説明して"},
+    {"role": "assistant", "content": "Python は汎用プログラミング言語です。"},
+    {"role": "user", "content": "何に向いている？"}
+  ],
+  "max_tokens": 256
+}</code></pre>
+  <p>エラーは OpenAI 形式：<code>{"error":{"message":"...","type":"..."}}</code>。</p>
+</section>
+
+<section class="doc-section" id="streaming">
+  <h2>ストリーミング（SSE）</h2>
+  <p><code>"stream": true</code> で <code>text/event-stream</code> を返します。各行は <code>data: </code> で始まり、<code>data: [DONE]</code> で終了します。順序は：</p>
+  <ol>
+    <li><code>delta.role="assistant"</code> と完全な <code>delta.content</code> を含む <code>chat.completion.chunk</code>；</li>
+    <li><code>finish_reason="stop"</code> と <code>usage</code> を含む <code>chat.completion.chunk</code>；</li>
+    <li><code>xai_billing</code>、<code>xai_backend</code>、<code>xai_tool_events</code> を含む <code>object:"xai.billing"</code> イベント；</li>
+    <li><code>[DONE]</code>。</li>
+  </ol>
+  <div class="callout warn"><strong>実装メモ：</strong>上流（ローカル llama.cpp）は非ストリーミングです。Worker は完全な回答を待ってから 1 つの content delta を送信するため、トークン単位のストリーミングではありません。クライアントは標準 SSE として <code>delta.content</code> を蓄積してください。将来の真のストリーミングにも対応できます。</div>
+  <div class="code-slot" data-code="stream"></div>
+</section>
+
+<section class="doc-section" id="tools">
+  <h2>ツール（web-search / web-fetch）</h2>
+  <p><code>tools</code> を明示せず、<code>XAI_TOOLS_DEFAULT</code> が <code>"false"</code> でない場合、Worker は 2 つの組み込みツールを注入します：</p>
+  <ul>
+    <li><code>web-search</code>：<code>query</code>（文字列）、<code>count</code>（デフォルト 6）。</li>
+    <li><code>web-fetch</code>：<code>url</code>（文字列）、<code>max_chars</code>（デフォルト 8000）。</li>
+  </ul>
+  <p>ツールループは最大 4 ラウンド。各呼び出しと結果は <code>xai_tool_events</code> に記録されます（<code>tool</code>、<code>status</code>、<code>args</code>、query/URL/結果/エラーなど）：</p>
+  <div class="code-slot" data-code="tools"></div>
+  <div class="callout warn"><strong>カスタムツール：</strong>サーバー側の実行器が認識するのは組み込みの <code>web-search</code> / <code>web-fetch</code> のみです。他のツール名は <code>unknown tool</code> になります。独自の関数呼び出しはアプリ/プロキシ側で実装してください。2.0 Beta はツール呼び出しの精度も限定的です。</div>
+</section>
+
+<section class="doc-section" id="anthropic">
+  <h2>Anthropic Messages</h2>
+  <div class="endpoint"><span class="method post">POST</span><code>/v1/messages</code></div>
+  <p>Anthropic SDK 向けの形式に対応しています。<code>anthropic-version</code>（推奨 <code>2023-06-01</code>）を送り、<code>x-api-key</code> または <code>Authorization: Bearer</code> で認証します。このエンドポイントは常に開発 API として課金され、<strong>無料チャットの対象外</strong>です。また<strong>ストリーミング非対応</strong>で、<code>stream:true</code> でも通常の JSON を返します。</p>
+  <div class="table-wrap"><table>
+    <tr><th>パラメータ</th><th>説明</th></tr>
+    <tr><td><code>model</code></td><td>利用可能な ID またはエイリアス。省略時は <code>xring-ai2.0:0.5b</code>。</td></tr>
+    <tr><td><code>messages</code></td><td>必須。文字列や text / tool_result / tool_use などのブロック。</td></tr>
+    <tr><td><code>system</code></td><td>任意。文字列または text ブロック配列。</td></tr>
+    <tr><td><code>max_tokens</code></td><td>デフォルト 512。</td></tr>
+    <tr><td><code>temperature</code></td><td>デフォルト 0.7。</td></tr>
+    <tr><td><code>tools</code></td><td>任意。Anthropic のツール定義は OpenAI function に変換されます。実行は組み込み Web ツールのみ。</td></tr>
+  </table></div>
+  <p>応答は <code>type:"message"</code>、<code>content</code> ブロック（<code>text</code>、ツール呼び出し時は <code>tool_use</code>）、<code>stop_reason</code>、<code>usage</code>、拡張フィールド <code>xai_billing</code>、<code>xai_backend</code>、<code>xai_tool_events</code> を含みます。</p>
+  <div class="code-slot" data-code="anthropic"></div>
+</section>
+
+<section class="doc-section" id="usage">
+  <h2>使用量</h2>
+  <div class="endpoint"><span class="method get">GET</span><code>/api/me/usage</code></div>
+  <p>VTX セッショントークンまたは API キーが必要です。クエリ：<code>range</code> は <code>24h</code>、<code>7d</code>、<code>30d</code>（デフォルト）、<code>1y</code>、<code>custom</code>。custom では <code>from</code> / <code>to</code>（ミリ秒タイムスタンプ）を渡します。</p>
+  <p>返却：<code>ok</code>、<code>range</code>、<code>from</code>、<code>to</code>、<code>summary</code>（<code>total_cost</code>、<code>total_tokens</code>、<code>prompt_tokens</code>、<code>completion_tokens</code>、<code>today_cost</code>、<code>all_time_cost</code>、<code>count</code>）、<code>budget</code>、<code>balance</code>、<code>username</code>、<code>records</code>。各レコードには <code>at</code>、<code>time</code>（Asia/Shanghai 文字列）、<code>model</code>、<code>prompt_tokens</code>、<code>completion_tokens</code>、<code>input_chars</code>、<code>output_chars</code>、<code>cost</code>、<code>cost_cents</code>、<code>billed</code> など。</p>
+  <div class="callout"><strong>有料レコードのみ：</strong>無料 AI チャットは記録されません。<code>records</code>、<code>summary</code>、コンソールのグラフは有料の開発 API 呼び出しのみが対象です。レコードは新しい順。</div>
+  <div class="code-slot" data-code="usage"></div>
+</section>
+
+<section class="doc-section" id="budget">
+  <h2>予算</h2>
+  <div class="endpoint"><span class="method get">GET</span><code>/api/me/budget</code></div>
+  <div class="endpoint"><span class="method post">POST</span><code>/api/me/budget</code></div>
+  <p>日次/週次/月次予算（VTX、<code>0</code> は無制限）を取得・設定します。応答：<code>{"ok":true,"budget":{"daily":5,"weekly":20,"monthly":50}}</code>。予算は有料呼び出しのみに適用され、超過時は HTTP 402 <code>budget_exceeded</code>（Anthropic は <code>rate_limit_error</code>）。無料チャットは影響を受けません。</p>
+  <div class="code-slot" data-code="budget"></div>
+</section>
+
+<section class="doc-section" id="keys">
+  <h2>API キー管理</h2>
+  <p>管理 API には VTX セッショントークンが必要です。一覧は削除されていないキーのみを返します。<strong>削除は完全削除</strong>で、即時に無効化され、一覧から消え、復元できません。</p>
+  <div class="table-wrap"><table>
+    <tr><th>メソッド</th><th>パス</th><th>説明</th></tr>
+    <tr><td><span class="method get">GET</span></td><td><code>/api/me/apikeys</code></td><td>キー一覧（削除済みを除く）。</td></tr>
+    <tr><td><span class="method post">POST</span></td><td><code>/api/me/apikeys</code></td><td>作成。本文 <code>{"name":"my-app"}</code>。完全なキーは作成時のみ返却。</td></tr>
+    <tr><td><span class="method delete">DELETE</span></td><td><code>/api/me/apikeys/{id}</code></td><td>完全削除。<code>{"ok":true,"deleted":"&lt;id&gt;"}</code> を返す。</td></tr>
+  </table></div>
+  <div class="code-slot" data-code="keys"></div>
+</section>
+
+<section class="doc-section" id="errors">
+  <h2>エラー</h2>
+  <p>OpenAI は <code>{"error":{"message":"...","type":"..."}}</code>、Anthropic は <code>{"type":"error","error":{"type":"...","message":"..."}}</code> 形式です。</p>
+  <div class="table-wrap"><table>
+    <tr><th>HTTP</th><th>type / 状況</th><th>説明</th></tr>
+    <tr><td>400</td><td><code>bad_request</code></td><td><code>messages</code> 欠落、JSON 不正など。</td></tr>
+    <tr><td>400</td><td><code>model_not_available</code></td><td><code>xring-ai2.0:1b</code> など未公開モデル。</td></tr>
+    <tr><td>401</td><td><code>unauthorized</code> / <code>authentication_error</code></td><td>トークン欠落・無効・期限切れ。</td></tr>
+    <tr><td>402</td><td><code>budget_exceeded</code></td><td>日次/週次/月次予算超過（有料呼び出しのみ）。</td></tr>
+    <tr><td>404</td><td><code>model_not_found</code></td><td>未知のモデル ID / パス。</td></tr>
+    <tr><td>502</td><td><code>upstream_error</code></td><td>上流の実モデルが利用不可・エラー。2.0 はフォールバックしない。</td></tr>
+  </table></div>
+  <p>現時点で独立した RPM/TPM 制限はありません。実質的な制限は予算、上流の容量、タイムアウトです。失敗時の課金は <code>xai_billing</code> を参照してください。</p>
+</section>
+
+<section class="doc-section" id="faq">
+  <h2>よくある質問</h2>
+  <h3>チャットは無料なのに API は課金されるのはなぜ？</h3>
+  <p>AI チャット（Vitual XRing / XAI Desktop クラウド）は期間中、VTX セッショントークン + <code>X-XAI-Channel: chat</code> を使う無料経路です。API キーや通常の <code>/v1</code> 呼び出しは開発 API として文字数課金されます。Anthropic は常に課金です。</p>
+  <h3>1b はいつ使えますか？</h3>
+  <p><code>xring-ai2.0:1b</code> は Qwen3.5-2B ベースが必要で、未学習・未公開のため <code>/v1/models</code> に含まれず、リクエストは 400 を返します。現在の <code>0.5b</code> / <code>0.8b</code> はどちらも Qwen3.5-0.8B です。</p>
+  <h3>2.0 が 502 を返すことがあるのはなぜ？</h3>
+  <p>2.0 はトンネル経由のローカル llama.cpp で提供されます。ホストの電源オフ・スリープ・トンネル切断時は Workers AI になりすまさず 502 を返します。legacy 1.0 は同じ状況で Workers AI にフォールバックする場合があります（<code>xai_backend=workers-ai</code>）。</p>
+  <h3>ストリーミングが一度に届くのはなぜ？</h3>
+  <p>Worker は上流の完全な回答を待ってから SSE の 1 つの content delta として送信します。トークン単位ではありません。</p>
+  <h3>無料チャットは使用量に記録されますか？</h3>
+  <p>いいえ。使用量 API とコンソールのグラフは有料レコードのみです。<code>/api/me/usage</code> のデフォルトは直近 30 日です。</p>
+</section>
+</template>
+
+<script>
+const CODE = {
+quickstart: {
+curl: `# export XAI_BASE=https://xai.caldson.us.ci
+# export XAI_TOKEN=xai_...   # API Key（付费），或 VTX 会话 Token（带 X-XAI-Channel: chat 时限免）
+curl "$XAI_BASE/v1/chat/completions" \\
+  -H "Authorization: Bearer $XAI_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"xring-ai2.0:0.5b","messages":[{"role":"user","content":"用一句话介绍你自己"}],"max_tokens":128}'`,
+python: `import os, requests
+
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+r = requests.post(
+    base + "/v1/chat/completions",
+    headers={"Authorization": "Bearer " + token},
+    json={"model": "xring-ai2.0:0.5b",
+          "messages": [{"role": "user", "content": "用一句话介绍你自己"}],
+          "max_tokens": 128},
+    timeout=180,
+)
+r.raise_for_status()
+data = r.json()
+print(data["choices"][0]["message"]["content"])
+print(data["xai_billing"])`,
+node: `// Node.js 18+；保存为 chat.mjs 后运行：node chat.mjs
+const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const res = await fetch(base + "/v1/chat/completions", {
+  method: "POST",
+  headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+  body: JSON.stringify({
+    model: "xring-ai2.0:0.5b",
+    messages: [{ role: "user", content: "用一句话介绍你自己" }],
+    max_tokens: 128
+  })
+});
+const data = await res.json();
+console.log(data.choices[0].message.content);
+console.log(data.xai_billing);`
+},
+models: {
+curl: `curl "$XAI_BASE/v1/models" -H "Authorization: Bearer $XAI_TOKEN"`,
+python: `import os, requests
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+r = requests.get(base + "/v1/models", headers={"Authorization": "Bearer " + token}, timeout=30)
+r.raise_for_status()
+print([m["id"] for m in r.json()["data"]])`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const res = await fetch(base + "/v1/models", { headers: { "Authorization": "Bearer " + token } });
+const data = await res.json();
+console.log(data.data.map((m) => m.id));`
+},
+stream: {
+curl: `# -N 关闭 curl 缓冲，立即显示 SSE
+curl -N "$XAI_BASE/v1/chat/completions" \\
+  -H "Authorization: Bearer $XAI_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"xring-ai2.0:0.5b","messages":[{"role":"user","content":"数到 5"}],"stream":true,"max_tokens":64}'`,
+python: `import os, json, requests
+
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+with requests.post(
+    base + "/v1/chat/completions",
+    headers={"Authorization": "Bearer " + token},
+    json={"model": "xring-ai2.0:0.5b",
+          "messages": [{"role": "user", "content": "数到 5"}],
+          "stream": True, "max_tokens": 64},
+    stream=True, timeout=180,
+) as r:
+    r.raise_for_status()
+    for line in r.iter_lines(decode_unicode=True):
+        if not line or not line.startswith("data: "):
+            continue
+        payload = line[6:]
+        if payload == "[DONE]":
+            break
+        chunk = json.loads(payload)
+        if chunk.get("object") == "chat.completion.chunk":
+            print(chunk["choices"][0]["delta"].get("content", ""), end="", flush=True)
+    print()`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const res = await fetch(base + "/v1/chat/completions", {
+  method: "POST",
+  headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+  body: JSON.stringify({ model: "xring-ai2.0:0.5b", messages: [{ role: "user", content: "数到 5" }], stream: true, max_tokens: 64 })
+});
+const reader = res.body.getReader();
+const decoder = new TextDecoder();
+let buf = "";
+while (true) {
+  const { value, done } = await reader.read();
+  if (done) break;
+  buf += decoder.decode(value, { stream: true });
+  let idx;
+  while ((idx = buf.indexOf("\\n\\n")) >= 0) {
+    const event = buf.slice(0, idx);
+    buf = buf.slice(idx + 2);
+    for (const line of event.split("\\n")) {
+      if (!line.startsWith("data: ")) continue;
+      const payload = line.slice(6);
+      if (payload === "[DONE]") { console.log(); process.exit(0); }
+      const chunk = JSON.parse(payload);
+      if (chunk.object === "chat.completion.chunk") {
+        process.stdout.write(chunk.choices[0].delta.content || "");
+      }
+    }
+  }
+}`
+},
+tools: {
+curl: `curl "$XAI_BASE/v1/chat/completions" \\
+  -H "Authorization: Bearer $XAI_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"xring-ai2.0:0.8b","messages":[{"role":"user","content":"搜索 Python 官网并告诉我标题"}],"max_tokens":256}'`,
+python: `import os, requests
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+r = requests.post(
+    base + "/v1/chat/completions",
+    headers={"Authorization": "Bearer " + token},
+    json={"model": "xring-ai2.0:0.8b",
+          "messages": [{"role": "user", "content": "搜索 Python 官网并告诉我标题"}],
+          "max_tokens": 256},
+    timeout=180)
+r.raise_for_status()
+data = r.json()
+print(data["choices"][0]["message"]["content"])
+print(data.get("xai_tool_events"))`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const res = await fetch(base + "/v1/chat/completions", {
+  method: "POST",
+  headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+  body: JSON.stringify({ model: "xring-ai2.0:0.8b", messages: [{ role: "user", content: "搜索 Python 官网并告诉我标题" }], max_tokens: 256 })
+});
+const data = await res.json();
+console.log(data.choices[0].message.content);
+console.log(data.xai_tool_events);`
+},
+anthropic: {
+curl: `curl "$XAI_BASE/v1/messages" \\
+  -H "x-api-key: $XAI_TOKEN" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"xring-ai2.0:0.5b","max_tokens":128,"messages":[{"role":"user","content":"用一句话介绍你自己"}]}'`,
+python: `import os, requests
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+r = requests.post(
+    base + "/v1/messages",
+    headers={"x-api-key": token, "anthropic-version": "2023-06-01"},
+    json={"model": "xring-ai2.0:0.5b", "max_tokens": 128,
+          "messages": [{"role": "user", "content": "用一句话介绍你自己"}]},
+    timeout=180)
+r.raise_for_status()
+data = r.json()
+print("".join(block.get("text", "") for block in data["content"]))
+print(data["xai_billing"])`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const res = await fetch(base + "/v1/messages", {
+  method: "POST",
+  headers: { "x-api-key": token, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+  body: JSON.stringify({ model: "xring-ai2.0:0.5b", max_tokens: 128, messages: [{ role: "user", content: "用一句话介绍你自己" }] })
+});
+const data = await res.json();
+console.log(data.content.map((b) => b.text || "").join(""));
+console.log(data.xai_billing);`
+},
+usage: {
+curl: `curl "$XAI_BASE/api/me/usage?range=30d" -H "Authorization: Bearer $XAI_TOKEN"`,
+python: `import os, requests
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+r = requests.get(base + "/api/me/usage", params={"range": "30d"},
+                 headers={"Authorization": "Bearer " + token}, timeout=30)
+r.raise_for_status()
+data = r.json()
+print(data["summary"])
+print(len(data["records"]), "paid records")`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const res = await fetch(base + "/api/me/usage?range=30d", { headers: { "Authorization": "Bearer " + token } });
+const data = await res.json();
+console.log(data.summary);
+console.log(data.records.length, "paid records");`
+},
+budget: {
+curl: `# 读取
+curl "$XAI_BASE/api/me/budget" -H "Authorization: Bearer $XAI_TOKEN"
+# 设置每日 5 / 每周 20 / 每月 50 VTX；0 表示不限制
+curl -X POST "$XAI_BASE/api/me/budget" \\
+  -H "Authorization: Bearer $XAI_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"daily":5,"weekly":20,"monthly":50}'`,
+python: `import os, requests
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+h = {"Authorization": "Bearer " + token}
+print(requests.get(base + "/api/me/budget", headers=h, timeout=30).json())
+r = requests.post(base + "/api/me/budget", headers=h,
+                  json={"daily": 5, "weekly": 20, "monthly": 50}, timeout=30)
+r.raise_for_status()
+print(r.json())`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const headers = { "Authorization": "Bearer " + token, "Content-Type": "application/json" };
+console.log(await (await fetch(base + "/api/me/budget", { headers })).json());
+const res = await fetch(base + "/api/me/budget", {
+  method: "POST", headers, body: JSON.stringify({ daily: 5, weekly: 20, monthly: 50 })
+});
+console.log(await res.json());`
+},
+keys: {
+curl: `# 创建（新 Key 完整值只在创建时返回）
+curl -X POST "$XAI_BASE/api/me/apikeys" -H "Authorization: Bearer $XAI_TOKEN" \\
+  -H "Content-Type: application/json" -d '{"name":"my-app"}'
+# 列出（仅未删除）
+curl "$XAI_BASE/api/me/apikeys" -H "Authorization: Bearer $XAI_TOKEN"
+# 硬删除
+curl -X DELETE "$XAI_BASE/api/me/apikeys/<id>" -H "Authorization: Bearer $XAI_TOKEN"`,
+python: `import os, requests
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+h = {"Authorization": "Bearer " + token}
+created = requests.post(base + "/api/me/apikeys", headers=h, json={"name": "my-app"}, timeout=30).json()
+print(created)
+print(requests.get(base + "/api/me/apikeys", headers=h, timeout=30).json())
+key_id = created.get("id") or created.get("key", {}).get("id")
+if key_id:
+    print(requests.delete(base + "/api/me/apikeys/" + key_id, headers=h, timeout=30).json())`,
+node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
+const token = process.env.XAI_TOKEN;
+const h = { "Authorization": "Bearer " + token, "Content-Type": "application/json" };
+const created = await (await fetch(base + "/api/me/apikeys", { method: "POST", headers: h, body: JSON.stringify({ name: "my-app" }) })).json();
+console.log(created);
+console.log(await (await fetch(base + "/api/me/apikeys", { headers: h })).json());
+const keyId = created.id || (created.key && created.key.id);
+if (keyId) {
+  console.log(await (await fetch(base + "/api/me/apikeys/" + keyId, { method: "DELETE", headers: { "Authorization": "Bearer " + token } })).json());
+}`
+}
+};
+const UI = {
+ zh: { contents: "目录", console: "控制台", copy: "复制", copied: "已复制", lang: "语言", code: "示例语言", title: "XAI API 文档", bt: "参考" },
+ en: { contents: "Contents", console: "Console", copy: "Copy", copied: "Copied", lang: "Language", code: "Code language", title: "XAI API Documentation", bt: "Reference" },
+ ja: { contents: "目次", console: "コンソール", copy: "コピー", copied: "コピーしました", lang: "言語", code: "コード例", title: "XAI API ドキュメント", bt: "リファレンス" }
+};
+let lang = localStorage.getItem("xai-docs-lang") || "zh";
+let codeLang = localStorage.getItem("xai-docs-code") || "curl";
+if (!["zh", "en", "ja"].includes(lang)) lang = "zh";
+if (!["curl", "python", "node"].includes(codeLang)) codeLang = "curl";
+const content = document.getElementById("content");
+function renderCode(id) {
+  const wrap = document.createElement("div");
+  wrap.className = "code";
+  wrap.dataset.id = id;
+  const bar = document.createElement("div");
+  bar.className = "code-bar";
+  const label = document.createElement("span");
+  label.textContent = codeLang;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = UI[lang].copy;
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(wrap.querySelector("code").textContent); copy.textContent = UI[lang].copied; setTimeout(() => { copy.textContent = UI[lang].copy; }, 1400); } catch (e) {}
+  };
+  bar.append(label, copy);
+  const pre = document.createElement("pre");
+  const code = document.createElement("code");
+  code.textContent = CODE[id][codeLang] || "";
+  pre.appendChild(code);
+  wrap.append(bar, pre);
+  return wrap;
+}
+function buildNav() {
+  const nav = document.getElementById("sideNav");
+  nav.innerHTML = "";
+  content.querySelectorAll("section.doc-section").forEach((section) => {
+    const a = document.createElement("a");
+    a.href = "#" + section.id;
+    a.textContent = section.querySelector("h2").textContent;
+    nav.appendChild(a);
+  });
+}
+function applyCodeLang() {
+  document.querySelectorAll("#codeSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.code === codeLang));
+  content.querySelectorAll(".code").forEach((wrap) => {
+    const id = wrap.dataset.id;
+    if (CODE[id] && CODE[id][codeLang]) {
+      wrap.querySelector("code").textContent = CODE[id][codeLang];
+      wrap.querySelector(".code-bar span").textContent = codeLang;
+    }
+  });
+}
+function renderLang() {
+  const tpl = document.getElementById("doc-" + lang);
+  if (!tpl) return;
+  content.innerHTML = tpl.innerHTML;
+  content.querySelectorAll(".code-slot").forEach((slot) => {
+    slot.replaceWith(renderCode(slot.dataset.code));
+  });
+  buildNav();
+  document.querySelectorAll("#langSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+  document.getElementById("contentsTitle").textContent = UI[lang].contents;
+  document.getElementById("consoleLink").textContent = UI[lang].console;
+  document.getElementById("langLabel").textContent = UI[lang].lang;
+  document.getElementById("codeLabel").textContent = UI[lang].code;
+  document.title = UI[lang].title;
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : lang === "ja" ? "ja" : "en";
+  applyCodeLang();
+  const hash = location.hash;
+  if (hash) { const el = document.querySelector(hash); if (el) el.scrollIntoView(); }
+}
+document.getElementById("langSwitch").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-lang]");
+  if (!btn) return;
+  lang = btn.dataset.lang;
+  localStorage.setItem("xai-docs-lang", lang);
+  renderLang();
+});
+document.getElementById("codeSwitch").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-code]");
+  if (!btn) return;
+  codeLang = btn.dataset.code;
+  localStorage.setItem("xai-docs-code", codeLang);
+  applyCodeLang();
+});
+document.querySelectorAll("#codeSwitch button").forEach((b) => b.classList.toggle("active", b.dataset.code === codeLang));
+document.addEventListener("click", (e) => {
+  const a = e.target.closest(".sidebar a");
+  if (!a) return;
+  document.querySelectorAll(".sidebar a").forEach((x) => x.classList.remove("active"));
+  a.classList.add("active");
+});
+renderLang();
+</script>
+</body>
+</html>
