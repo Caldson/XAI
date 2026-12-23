@@ -41,6 +41,12 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
 .composer-row{display:flex;align-items:flex-end;gap:7px}.composer textarea{flex:1;border:0;outline:0;resize:none;max-height:180px;min-height:24px;line-height:1.55;font-size:13.5px;padding:6px 4px;background:transparent;color:var(--text)}
 .attach{border:0;background:#f4f5f7;color:#4b5260;border-radius:8px;padding:7px 9px;font-size:12px}.attach:hover{background:#eceef2}.send{border:0;background:var(--accent);color:#fff;border-radius:9px;padding:8px 15px;font-weight:650;font-size:12.5px}.send:hover{background:#1d4ed8}.hint{font-size:10.5px;color:#9aa0ab;padding:7px 4px 0;display:flex;gap:7px;flex-wrap:wrap}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.32);display:none;align-items:center;justify-content:center;z-index:60}.modal.on{display:flex}.box{width:430px;max-width:92vw;max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,.25)}.box h3{margin:0 0 4px;font-size:16px}.box .desc{color:var(--muted);font-size:12px;line-height:1.65;margin:0 0 14px}.field{margin-top:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}.field input,.field select{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;outline:none}.field input:focus,.field select:focus{border-color:#93b4fb;box-shadow:0 0 0 3px #2563eb14}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;font-size:12.5px}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.danger{color:var(--red);border-color:#fecaca}.alert{font-size:12px;border-radius:9px;padding:8px 10px;margin-top:10px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;display:none}.alert.on{display:block}.fine{font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px}.fine a{color:var(--accent);text-decoration:none}
+.choice-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.field label.choice{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500;color:var(--text);font-size:12.5px;margin:0;white-space:nowrap}
+.field label.choice input{width:auto;min-width:0;margin:0;padding:0;accent-color:var(--accent)}
+.choice-row .choice-note{font-size:11px;color:var(--muted);margin-left:2px}
+#exportInfo{margin-top:10px}
+[data-close]{cursor:pointer}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:80}#toast.on{opacity:1}
 .tools{white-space:normal;margin:0 0 9px;display:flex;flex-direction:column;gap:5px}.tools.no-answer{margin-bottom:0}
 .tool{border:1px solid #eef0f4;background:#fbfbfd;border-radius:9px;overflow:hidden}
@@ -133,6 +139,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
         <option value="ollama">Ollama xring-ai1.0:0.8b</option>
         <option value="external">外部模型…</option>
       </select>
+      <button class="icon-btn" id="exportBtn" title="导出聊天记录（Markdown / JSON）">导出</button>
       <button class="icon-btn" id="settingsBtn">设置</button>
     </header>
     <div class="genbar" id="genBar"><i></i></div>
@@ -174,6 +181,32 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
   <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--text)"><input id="showThinking" type="checkbox" style="width:auto;margin:0"> 显示思考过程</label><div class="fine">支持思考的提供方（外部 / Ollama）会实时显示；本地 0.8B 会先生成一段简短思考再回答（关闭可更快）。</div></div>
   <div class="field"><label>本地服务状态</label><div class="fine" id="engineStatus">检测中…</div></div>
   <div class="actions"><button class="btn" data-close="settingsModal">取消</button><button class="btn primary" id="saveSettings">保存</button></div>
+</div></div>
+
+<div class="modal" id="exportModal"><div class="box">
+  <h3>导出聊天记录</h3>
+  <p class="desc">Markdown 适合阅读、粘贴和发给别人；JSON 保留思考、工具、审批等完整字段，适合排查问题。登录状态和 API Key 不会写入导出文件。</p>
+  <div class="field"><label>导出范围</label>
+    <div class="choice-row">
+      <label class="choice"><input type="radio" name="exportScope" value="current" checked> 当前对话</label>
+      <label class="choice"><input type="radio" name="exportScope" value="all"> 全部对话</label>
+    </div>
+    <div class="fine" id="exportInfo"></div>
+  </div>
+  <div class="field"><label>导出格式</label>
+    <div class="choice-row">
+      <label class="choice"><input type="radio" name="exportFormat" value="md" checked> Markdown (.md)</label>
+      <label class="choice"><input type="radio" name="exportFormat" value="json"> JSON (.json)</label>
+    </div>
+    <div class="fine">Markdown 会清洗助手输出中的原始工具调用；JSON 保留原始消息，便于定位问题。</div>
+  </div>
+  <div class="field"><label>包含内容</label>
+    <div class="choice-row">
+      <label class="choice"><input type="checkbox" id="exportThinking" checked> 思考过程</label>
+      <label class="choice"><input type="checkbox" id="exportTools" checked> 工具调用与结果</label>
+    </div>
+  </div>
+  <div class="actions"><button class="btn" data-close="exportModal">取消</button><button class="btn" id="copyExport">复制</button><button class="btn primary" id="downloadExport">下载</button></div>
 </div></div>
 
 <div class="modal" id="workspaceModal"><div class="box">
@@ -876,6 +909,330 @@ async function openBudget() {
   } catch (e) {}
   $("budgetModal").classList.add("on");
 }
+function exportPad2(value) { return String(value).padStart(2, "0"); }
+function exportDateTime(value) {
+  const d = value ? new Date(value) : new Date();
+  if (isNaN(d.getTime())) return "";
+  return d.getFullYear() + "-" + exportPad2(d.getMonth() + 1) + "-" + exportPad2(d.getDate()) + " " + exportPad2(d.getHours()) + ":" + exportPad2(d.getMinutes()) + ":" + exportPad2(d.getSeconds());
+}
+function exportStamp(value) {
+  const d = value || new Date();
+  return d.getFullYear() + exportPad2(d.getMonth() + 1) + exportPad2(d.getDate()) + "-" + exportPad2(d.getHours()) + exportPad2(d.getMinutes());
+}
+function exportOneLine(value, max) {
+  return String(value == null ? "" : value).replace(/\s+/g, " ").trim().slice(0, max || 120);
+}
+function exportSafeName(value) {
+  const name = String(value == null ? "" : value).replace(/[\\/:*?"<>|\r\n]+/g, "_").replace(/\s+/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").slice(0, 36);
+  return name || "chat";
+}
+function mdInlineCode(value) {
+  const text = String(value == null ? "" : value).replace(/\r?\n/g, " ");
+  let longest = 0;
+  for (const match of text.matchAll(/`+/g)) longest = Math.max(longest, match[0].length);
+  const fence = "`".repeat(Math.max(1, longest + 1));
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  return fence + pad + text + pad + fence;
+}
+function mdFence(value, lang) {
+  const text = String(value == null ? "" : value).replace(/\s+$/, "");
+  let longest = 0;
+  for (const match of text.matchAll(/`+/g)) longest = Math.max(longest, match[0].length);
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return fence + (lang || "") + "\n" + text + "\n" + fence;
+}
+function mdQuote(value) {
+  return String(value == null ? "" : value).replace(/\r\n/g, "\n").split("\n").map((line) => "> " + line).join("\n");
+}
+function exportProviderLabel() {
+  const select = $("providerSelect");
+  return select && select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : provider;
+}
+function toolStatusLabel(status, error) {
+  if (status === "pending") return "等待确认";
+  if (status === "denied") return "已拒绝";
+  if (status === "error" || error) return "失败";
+  return "完成";
+}
+function toolMarkdown(ev) {
+  const name = String(ev.tool || "");
+  const label = TOOL_LABELS[name] || name || "工具";
+  const lines = ["#### " + label + (name && name !== label ? " (`" + name + "`)" : "") + " · " + toolStatusLabel(ev.status, ev.error)];
+  const desc = toolDesc(ev);
+  if (desc) lines.push("- 说明：" + exportOneLine(desc, 300));
+  const fullPath = toolPathFull(ev);
+  if (fullPath) lines.push("- 路径：" + mdInlineCode(fullPath));
+  const command = toolCommand(ev);
+  const args = ev.args && typeof ev.args === "object" && Object.keys(ev.args).length ? ev.args : null;
+  if (command) {
+    lines.push("- 命令：", "", mdFence(command, "powershell"), "");
+  }
+  if (args) {
+    lines.push("- 参数：", "", mdFence(JSON.stringify(args, null, 2), "json"), "");
+  }
+  const output = ev.output != null && ev.output !== "" ? String(ev.output) : "";
+  const error = ev.error != null && ev.error !== "" ? String(ev.error) : "";
+  if (Array.isArray(ev.entries)) {
+    const rows = ev.entries.map((item) => {
+      const entry = item && typeof item === "object" ? item : {};
+      const kind = entry.type === "dir" ? "[目录]" : "[文件]";
+      return kind + " " + (entry.name != null ? entry.name : entry.path != null ? entry.path : "");
+    });
+    lines.push("- 目录条目：", "", mdFence(rows.join("\n") || "（空）", "text"), "");
+  }
+  if (Array.isArray(ev.results)) {
+    const rows = ev.results.map((item, index) => {
+      const result = item && typeof item === "object" ? item : {};
+      return (index + 1) + ". " + (result.title || result.url || "") + "\n   " + (result.url || "") + (result.snippet ? "\n   " + result.snippet : "");
+    });
+    lines.push("- 搜索结果：", "", mdFence(rows.join("\n\n") || "（无结果）", "text"), "");
+  }
+  if (Array.isArray(ev.commits) && ev.commits.length) {
+    const rows = ev.commits.map((item) => {
+      const commit = item && typeof item === "object" ? item : {};
+      return (commit.hash || "") + " " + (commit.subject || "") + (commit.body ? "\n  " + String(commit.body).replace(/\r?\n/g, "\n  ") : "");
+    });
+    lines.push("- 提交：", "", mdFence(rows.join("\n"), "text"), "");
+  }
+  if (ev.diff && typeof ev.diff === "object") {
+    lines.push("- 变更：" + (ev.diff.binary ? "二进制文件" : "+" + (Number(ev.diff.added) || 0) + " -" + (Number(ev.diff.removed) || 0)));
+  }
+  const content = ev.content != null && ev.content !== "" ? String(ev.content) : "";
+  if (content) lines.push("- 内容：", "", mdFence(content, "text"), "");
+  if (output) lines.push("- 输出：", "", mdFence(output, "text"), "");
+  if (error) lines.push("- 错误：", "", mdFence(error, "text"), "");
+  if (!desc && !fullPath && !command && !args && !ev.entries && !ev.results && !ev.commits && !content && !output && !error) {
+    lines.push("- 详情：", "", mdFence(JSON.stringify(ev, null, 2), "json"), "");
+  }
+  return lines.join("\n");
+}
+function rawToolCallMarkdown(call) {
+  const name = String(call && call.tool || "");
+  const label = TOOL_LABELS[name] || name || "工具";
+  const args = call && call.args && typeof call.args === "object" ? call.args : {};
+  const target = args.path || args.query || args.url || args.command || "";
+  return "- 工具调用：" + label + (target ? " " + mdInlineCode(target) : "");
+}
+function markdownMessage(msg, index, options) {
+  const lines = [];
+  const isUser = msg.role === "user";
+  lines.push("### " + (index + 1) + ". " + (isUser ? "你" : "XAI"), "");
+  if (isUser) {
+    const text = String(msg.display || msg.content || "").trim();
+    lines.push(text || "（空）");
+    if (Array.isArray(msg.files) && msg.files.length) {
+      lines.push("", "**引用文件：** " + msg.files.map((file) => mdInlineCode(file)).join("、"));
+    }
+    lines.push("");
+    return lines.join("\n");
+  }
+  if (options.includeThinking && msg.thinking) {
+    lines.push("**思考过程：**", "", mdQuote(msg.thinking), "");
+  }
+  if (options.includeTools && Array.isArray(msg.tools) && msg.tools.length) {
+    lines.push("**工具调用：**", "");
+    for (const ev of msg.tools) {
+      if (ev && typeof ev === "object") lines.push(toolMarkdown(ev), "");
+    }
+  }
+  if (options.includeTools && msg.approval) {
+    const approval = msg.approval;
+    lines.push("**待确认操作：** " + exportOneLine(approval.description || "运行命令", 300), "");
+    if (approval.command) lines.push(mdFence(approval.command, "powershell"), "");
+  }
+  const raw = String(msg.content || msg.display || "").trim();
+  const sanitized = sanitizeAnswerText(raw);
+  if (sanitized.text) lines.push("**回答：**", "", sanitized.text, "");
+  if (sanitized.calls && sanitized.calls.length) {
+    lines.push("**工具调用文本（已从正文清理）：**", "");
+    for (const call of sanitized.calls) lines.push(rawToolCallMarkdown(call));
+    lines.push("");
+  }
+  const meta = [];
+  if (msg.meta) meta.push("- 统计：" + exportOneLine(msg.meta, 200));
+  if (msg.billing) {
+    const billing = msg.billing;
+    const billText = billing.error ? "计费失败：" + billing.error : (billing.free ? "限时免费" : "已计费 " + (billing.charge || "") + " VTX") + (billing.title ? " · " + billing.title : "") + (billing.description ? " · " + billing.description : "");
+    meta.push("- 计费：" + exportOneLine(billText, 300));
+  }
+  if (meta.length) lines.push(...meta, "");
+  return lines.join("\n");
+}
+function markdownConversation(conv, index, options, multiple) {
+  const title = exportOneLine(conv.title || "未命名对话", 120) || "未命名对话";
+  const lines = [multiple ? "## 对话 " + (index + 1) + "：" + title : "## 对话：" + title, ""];
+  if (conv.workspace) lines.push("- 工作区：" + mdInlineCode(conv.workspace));
+  if (conv.createdAt) lines.push("- 创建时间：" + exportDateTime(conv.createdAt));
+  const messages = Array.isArray(conv.messages) ? conv.messages : [];
+  lines.push("- 消息数：" + messages.length, "");
+  messages.forEach((msg, msgIndex) => {
+    if (msg && (msg.role === "user" || msg.role === "assistant")) lines.push(markdownMessage(msg, msgIndex, options), "");
+  });
+  return lines.join("\n").replace(/\n+$/, "");
+}
+function exportCloneConversation(conv, options) {
+  const copy = { ...conv };
+  delete copy._timer;
+  delete copy._raf;
+  copy.messages = (Array.isArray(conv.messages) ? conv.messages : []).map((msg) => {
+    const item = { ...msg };
+    delete item._timer;
+    delete item._raf;
+    if (!options.includeThinking) delete item.thinking;
+    if (!options.includeTools) { delete item.tools; delete item.approval; }
+    return item;
+  });
+  return copy;
+}
+function buildChatExport(scope, format, options) {
+  const selectedScope = scope === "all" ? "all" : "current";
+  const selectedFormat = format === "json" ? "json" : "md";
+  const opts = { includeThinking: !(options && options.includeThinking === false), includeTools: !(options && options.includeTools === false) };
+  const selected = selectedScope === "all" ? conversations.filter((conv) => conv && Array.isArray(conv.messages) && conv.messages.length) : [current()].filter((conv) => conv && Array.isArray(conv.messages) && conv.messages.length);
+  if (!selected.length) throw new Error(selectedScope === "all" ? "还没有可导出的聊天记录" : "当前对话还没有消息");
+  const now = new Date();
+  const stamp = exportStamp(now);
+  const ext = selectedFormat === "json" ? "json" : "md";
+  const baseName = selectedScope === "all" ? "xai-chats-all-" + stamp : "xai-chat-" + exportSafeName(selected[0].title || "当前对话") + "-" + stamp;
+  const filename = baseName + "." + ext;
+  const timezone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (error) { return ""; } })();
+  const totalMessages = selected.reduce((count, conv) => count + (conv.messages || []).length, 0);
+  let text;
+  if (selectedFormat === "json") {
+    const payload = {
+      app: "XAI Desktop",
+      exportVersion: 1,
+      exportedAt: now.toISOString(),
+      exportedAtLocal: exportDateTime(now),
+      timezone,
+      scope: selectedScope,
+      provider,
+      providerLabel: exportProviderLabel(),
+      mode,
+      workspaces: Array.isArray(workspaces) ? workspaces.slice() : [],
+      activeWorkspace,
+      currentConversationId: currentId,
+      options: opts,
+      conversations: selected.map((conv) => exportCloneConversation(conv, opts))
+    };
+    text = JSON.stringify(payload, null, 2) + "\n";
+  } else {
+    const header = [
+      "# XAI Desktop 聊天记录",
+      "",
+      "- 导出时间：" + exportDateTime(now) + (timezone ? "（" + timezone + "）" : ""),
+      "- 导出范围：" + (selectedScope === "all" ? "全部对话" : "当前对话") + "（" + selected.length + " 个对话 / " + totalMessages + " 条消息）",
+      "- 当前提供方：" + exportProviderLabel(),
+      "- 权限档位：" + (MODE_LABELS[mode] || mode || ""),
+      "",
+      "> 说明：Markdown 为可读版，会清洗助手输出中的原始工具调用；完整原始字段请导出 JSON。",
+      "> 导出文件不包含登录状态和 API Key；聊天正文按原样导出。",
+      ""
+    ];
+    const body = selected.map((conv, index) => markdownConversation(conv, index, opts, selectedScope === "all")).join("\n\n---\n\n");
+    text = header.join("\n") + "\n" + body + "\n";
+  }
+  return { filename, text, mime: selectedFormat === "json" ? "application/json" : "text/markdown", count: selected.length, messages: totalMessages };
+}
+function downloadTextFile(filename, text, mime) {
+  const type = (mime || "text/plain") + (String(mime || "").includes("charset") ? "" : ";charset=utf-8");
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function copyTextToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (error) {}
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    area.style.top = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch (error) {
+    return false;
+  }
+}
+function exportScopeValue() {
+  const radio = document.querySelector('input[name="exportScope"]:checked');
+  return radio ? radio.value : "current";
+}
+function exportFormatValue() {
+  const radio = document.querySelector('input[name="exportFormat"]:checked');
+  return radio ? radio.value : "md";
+}
+function exportOptionsValue() {
+  return { includeThinking: !$("exportThinking") || $("exportThinking").checked, includeTools: !$("exportTools") || $("exportTools").checked };
+}
+function updateExportInfo() {
+  const scope = exportScopeValue();
+  const nonEmpty = conversations.filter((conv) => conv && Array.isArray(conv.messages) && conv.messages.length);
+  const currentConv = current();
+  const currentCount = currentConv && Array.isArray(currentConv.messages) ? currentConv.messages.length : 0;
+  const info = $("exportInfo");
+  if (!info) return;
+  if (scope === "all") {
+    const total = nonEmpty.reduce((count, conv) => count + conv.messages.length, 0);
+    info.textContent = "将导出全部 " + nonEmpty.length + " 个有内容的对话，共 " + total + " 条消息。";
+  } else {
+    info.textContent = "当前对话共 " + currentCount + " 条消息。";
+  }
+}
+function openExportModal() {
+  const currentConv = current();
+  const hasCurrent = !!(currentConv && Array.isArray(currentConv.messages) && currentConv.messages.length);
+  const hasAny = conversations.some((conv) => conv && Array.isArray(conv.messages) && conv.messages.length);
+  if (!hasAny) { toast("还没有聊天记录可导出"); return; }
+  const currentRadio = document.querySelector('input[name="exportScope"][value="current"]');
+  const allRadio = document.querySelector('input[name="exportScope"][value="all"]');
+  if (currentRadio) currentRadio.disabled = !hasCurrent;
+  if (allRadio) allRadio.checked = !hasCurrent;
+  if (hasCurrent && currentRadio) currentRadio.checked = true;
+  const mdRadio = document.querySelector('input[name="exportFormat"][value="md"]');
+  if (mdRadio) mdRadio.checked = true;
+  $("exportThinking").checked = true;
+  $("exportTools").checked = true;
+  updateExportInfo();
+  $("exportModal").classList.add("on");
+}
+async function runExport(action) {
+  let result;
+  try {
+    result = buildChatExport(exportScopeValue(), exportFormatValue(), exportOptionsValue());
+  } catch (error) {
+    toast(error.message || "导出失败");
+    return;
+  }
+  if (action === "copy") {
+    const ok = await copyTextToClipboard(result.text);
+    if (!ok) { toast("复制失败，请改用“下载”"); return; }
+    $("exportModal").classList.remove("on");
+    toast("已复制 " + (exportFormatValue() === "json" ? "JSON" : "Markdown") + " 聊天记录（" + result.count + " 个对话）");
+    return;
+  }
+  downloadTextFile(result.filename, result.text, result.mime);
+  $("exportModal").classList.remove("on");
+  toast("已导出：" + result.filename);
+}
+
 async function boot() {
   const urlProvider = new URLSearchParams(location.search).get("provider");
   if (urlProvider && ["cloud", "local", "ollama", "external"].includes(urlProvider)) { provider = urlProvider; localStorage.setItem(LS.provider, provider); }
@@ -899,6 +1256,10 @@ $("input").addEventListener("input", autoGrow);
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); } });
 $("attachFile").onclick = () => { $("fileErr").classList.remove("on"); $("fileModal").classList.add("on"); setTimeout(() => $("filePath").focus(), 50); };
 $("addWorkspace").onclick = () => { $("workspaceErr").classList.remove("on"); $("workspaceModal").classList.add("on"); setTimeout(() => $("workspacePath").focus(), 50); };
+$("exportBtn").onclick = openExportModal;
+$("downloadExport").onclick = () => runExport("download");
+$("copyExport").onclick = () => runExport("copy");
+document.querySelectorAll('input[name="exportScope"]').forEach((radio) => radio.addEventListener("change", updateExportInfo));
 $("settingsBtn").onclick = () => { $("extBase").value = external.baseUrl || ""; $("extKey").value = external.apiKey || ""; $("extModel").value = external.model || ""; $("showThinking").checked = !!showThinking; $("settingsModal").classList.add("on"); };
 $("saveSettings").onclick = () => { external = { baseUrl: $("extBase").value.trim(), apiKey: $("extKey").value.trim(), model: $("extModel").value.trim() }; localStorage.setItem(LS.ext, JSON.stringify(external)); showThinking = !!$("showThinking").checked; localStorage.setItem(LS.think, showThinking ? "1" : "0"); $("settingsModal").classList.remove("on"); toast("设置已保存"); };
 $("messages").addEventListener("scroll", () => { autoScroll = isNearBottom(); updateScrollButton(); });
