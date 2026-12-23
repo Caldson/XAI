@@ -149,7 +149,7 @@ Desktop 是浅色客户端，外观与常规聊天客户端一致；**不提供 
 - 认证：`Authorization: Bearer <VTX_TOKEN 或 xai_... API Key>`，或 `x-api-key`。API Key 可在控制台创建/删除。
 - OpenAI Chat Completions、Anthropic Messages 均可用，支持内置 `web-search`、`web-fetch` 工具。
 - 云端模型：可用 `xring-ai2.0:0.5b`（默认）、`xring-ai2.0:0.8b`、legacy `xring-ai1.0:0.8b`；`xring-ai2.0:1b` 尚未发布。2.0 使用本机 llama.cpp server（0.5b / 0.8b 两个实例）+ 隧道；legacy 1.0 也由本机 llama.cpp 提供，并在上游不可达时回退到 Cloudflare Workers AI（Mistral-7B + 公开中文 LoRA）。请以 `GET /v1/models` 和 `GET /health` 为准；2.0 上游不可用会返回 502，不会用回退模型冒充。详见 [cloud-model/README.md](cloud-model/README.md) 与 [CLOUDFLARE.md](CLOUDFLARE.md)。
-- 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`（1.0 桥接）；2.0 使用本机 llama.cpp 0.5b/0.8b 实例，需保持本机与隧道在线，具体见 [cloud-model/README.md](cloud-model/README.md)。稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
+- 一键启动/停止本机真实模型桥接：`cloud-model/start.ps1` / `cloud-model/stop.ps1`（1.0 桥接）；2.0 使用本机 llama.cpp 0.5b/0.8b 实例，需保持本机与隧道在线，具体见 [cloud-model/README.md](cloud-model/README.md)。**想迁到免费云服务器（Oracle Always Free A1 2核/12GB）**：完整注册 + 部署步骤见 [docs/oracle-a1-deploy.md](docs/oracle-a1-deploy.md)（配套路由器 [`cloud-model/router.py`](cloud-model/router.py)）。稳定公网入口只需给 `xring.caldson.us.ci` 加一条 DNS CNAME。真正 7×24 不依赖本机需要 HF PRO（Space 文件已就绪）或 VPS。
 - 控制台支持按 24 小时 / 1 周 / 1 月（默认）/ 1 年 / 自定义查看 **API 消费趋势图**（仅统计付费 API 调用；AI 聊天限免不计入）、Token 消耗、所选范围总消费、今日已消费、所有总消费、当前 VTX 余额；创建/删除 API Key；查看 API 文档；设置每日/每周/每月预算。
 - 云端模型会自动读取当前余额、今日/30 天/累计消费与预算，因此可以回答“我余额多少、预算用了多少”等问题。
 - 计费：**AI 聊天限免**（Vitual XRing AI 聊天页 / XAI Desktop 云端聊天，VTX 登录 Token）至 **2027-01-10 23:59:59（Asia/Shanghai）**；**常规开发 API 仍付费**：API Key 调用或不带聊天渠道标记的 `/v1` 调用按输入 0.05 VTX/字符、输出 0.05 VTX/字符计费，不区分峰谷。API Key 调用始终付费。
