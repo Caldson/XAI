@@ -7,7 +7,7 @@
 - XAI Desktop：<http://127.0.0.1:4350>（备用端口 4372 / 5050 / 8080）
 - Ollama：<https://ollama.com/minecraftcaldson/xring-ai1.0>
 - Hugging Face：<https://huggingface.co/Caldson/xring-ai-0.8b>
-- 使用说明：[OLLAMA.md](OLLAMA.md)、[HUGGINGFACE.md](HUGGINGFACE.md)、[CLOUDFLARE.md](CLOUDFLARE.md)
+- 使用说明：[OLLAMA.md](OLLAMA.md)、[HUGGINGFACE.md](HUGGINGFACE.md)、[CLOUDFLARE.md](CLOUDFLARE.md)、[DSH.md](DSH.md)
 
 ![XAI Desktop](desktop/preview.png)
 ![XAI 控制台](docs/cloud-preview.png)
