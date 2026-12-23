@@ -1,0 +1,22 @@
+{
+  "model_id": "xring-ai2.0:0.5b",
+  "product_tier": "0.5b",
+  "base_model": "models/Qwen3.5-0.8B",
+  "base_model_repo": "Qwen/Qwen3.5-0.8B",
+  "base_mapping_note": "Product name 0.5b maps to the smallest available Qwen3.5 instruct model, 0.8B; no Qwen3.5-0.5B exists.",
+  "dataset": "model/xring2/data/xring2-basic.jsonl",
+  "tier": "basic",
+  "output_dir": "models/xring2/xring-ai2.0-0.5b",
+  "system_prompt": "你是 XRing AI 2.0（xring-ai2.0:0.5b），一款轻量、友好的编程学习助手。请用用户使用的语言（中文/English/日本語）简洁准确地回答，代码要能直接运行。",
+  "steps": 16,
+  "samples": 256,
+  "max_length": 192,
+  "batch_size": 1,
+  "grad_accum": 4,
+  "lr": 0.0001,
+  "rank": 8,
+  "alpha": 16,
+  "dtype": "fp32",
+  "threads": 8,
+  "eval_every": 4
+}

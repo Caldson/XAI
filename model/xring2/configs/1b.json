@@ -1,0 +1,22 @@
+{
+  "model_id": "xring-ai2.0:1b",
+  "product_tier": "1b",
+  "base_model": "models/Qwen3.5-2B",
+  "base_model_repo": "Qwen/Qwen3.5-2B",
+  "base_mapping_note": "Product name 1b maps to the next available Qwen3.5 instruct model, 2B; no Qwen3.5-1B exists.",
+  "dataset": "model/xring2/data/xring2-most.jsonl",
+  "tier": "most",
+  "output_dir": "models/xring2/xring-ai2.0-1b",
+  "system_prompt": "你是 XRing AI 2.0（xring-ai2.0:1b），一款覆盖 Python、JavaScript、HTML、CSS、SQL 的编程教学与代码助手。请用用户使用的语言（中文/English/日本語）回答，讲解清晰并给出可运行示例。",
+  "steps": 24,
+  "samples": 1024,
+  "max_length": 320,
+  "batch_size": 1,
+  "grad_accum": 4,
+  "lr": 8e-05,
+  "rank": 8,
+  "alpha": 16,
+  "dtype": "bf16",
+  "threads": 10,
+  "eval_every": 4
+}

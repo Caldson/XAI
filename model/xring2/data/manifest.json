@@ -1,0 +1,1456 @@
+{
+  "name": "xring2",
+  "built_at": "2026-12-23T18:03:16+0800",
+  "builder": "model/xring2/build_dataset.py",
+  "seed": 42,
+  "full_coder": false,
+  "tier_semantics": {
+    "basic": "0.5b: page_rank 0 tutorial sections <=2200 chars, very short code/general rows (sampled caps: CodeAlpaca 1.5k, Amenokaku 0.6k, alpaca-zh 1k)",
+    "medium": "0.8b: rank<=1 (adds medium tutorial pages/sections), caps CodeAlpaca 5k, Amenokaku 1.2k, alpaca-zh 1.5k",
+    "most": "1b: rank<=2 (all tutorial pages, longer sections up to 8k), caps CodeAlpaca 15k, Amenokaku 3k, alpaca-zh 3k; no Magicoder/expert rows",
+    "coder": "complete/all: rank<=3, every selected row (all tutorials incl. >8k-char sections, all CodeAlpaca, all permissive Amenokaku, all sampled alpaca-zh, Magicoder if present)",
+    "note": "Tiers are eligibility+cap filters over the same pooled corpus, not strict row supersets; every higher tier includes the same kinds of lower-tier rows."
+  },
+  "docs": {
+    "pages": [
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Introduction",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Introduction"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Grammar_and_types",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 6,
+        "title": "Grammar and types"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Control_flow_and_error_handling",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 3,
+        "title": "Control flow and error handling"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Loops_and_iteration",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 8,
+        "title": "Loops and iteration"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 6,
+        "title": "Functions"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Expressions_and_operators",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 12,
+        "title": "Expressions and operators"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Numbers_and_strings",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Numbers and strings"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Indexed_collections",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 8,
+        "title": "Indexed collections"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Keyed_collections",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 3,
+        "title": "Keyed collections"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Working_with_objects",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 6,
+        "title": "Working with objects"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_classes",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 10,
+        "title": "Using classes"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 6,
+        "title": "Using promises"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Regular expressions"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 14,
+        "title": "JavaScript modules"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Typed_arrays",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 4,
+        "title": "JavaScript typed arrays"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Iterators_and_generators",
+        "topic": "javascript",
+        "lang": "en",
+        "status": "ok",
+        "sections": 4,
+        "title": "Iterators and generators"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Introduction",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 7,
+        "title": "介绍"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Grammar_and_types",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "语法与类型"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Control_flow_and_error_handling",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 3,
+        "title": "控制流与错误处理"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Loops_and_iteration",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 8,
+        "title": "循环与迭代"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Functions",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 9,
+        "title": "函数"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Expressions_and_operators",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 2,
+        "title": "表达式与运算符"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Numbers_and_strings",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 7,
+        "title": "数值和字符串"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Indexed_collections",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 7,
+        "title": "索引集合"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Keyed_collections",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 3,
+        "title": "带键的集合"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Working_with_objects",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 9,
+        "title": "使用对象"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Using_classes",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 10,
+        "title": "使用类"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Using_promises",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "使用 Promise"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Regular_expressions",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 4,
+        "title": "正则表达式"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Modules",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 21,
+        "title": "JavaScript 模块"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Typed_arrays",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "JavaScript 类型化数组"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Iterators_and_generators",
+        "topic": "javascript",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 4,
+        "title": "迭代器和生成器"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Introduction",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 7,
+        "title": "入門編"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Grammar_and_types",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "文法とデータ型"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Control_flow_and_error_handling",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 3,
+        "title": "制御フローとエラー処理"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Loops_and_iteration",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 8,
+        "title": "ループと反復処理"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Functions",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "関数"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Expressions_and_operators",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 11,
+        "title": "式と演算子"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Numbers_and_strings",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 7,
+        "title": "数値と文字列"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Indexed_collections",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 7,
+        "title": "インデックス付きコレクション"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Keyed_collections",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 3,
+        "title": "キー付きコレクション"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Working_with_objects",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "オブジェクトの操作"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Using_classes",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 10,
+        "title": "クラスの使用"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Using_promises",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "プロミスの使用"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Regular_expressions",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "正規表現"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Modules",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 15,
+        "title": "JavaScript モジュール"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Typed_arrays",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "JavaScript の型付き配列"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Iterators_and_generators",
+        "topic": "javascript",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "イテレーターとジェネレーター"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 8,
+        "title": "Basic HTML syntax"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Webpage_metadata",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "What's in the head? Web page metadata"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Headings_and_paragraphs",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Headings and paragraphs"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Emphasis_and_importance",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 3,
+        "title": "Emphasis and importance"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Lists",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Lists"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Creating_links",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Creating links"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Structuring_documents",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 4,
+        "title": "Structuring documents"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/HTML_images",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 4,
+        "title": "HTML images"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/HTML_forms",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Forms and buttons in HTML"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/HTML_table_basics",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 6,
+        "title": "HTML table basics"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Advanced_text_features",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Advanced text features"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Debugging_HTML",
+        "topic": "html",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Debugging HTML"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 7,
+        "title": "HTML 基础语法"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Webpage_metadata",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "“头”里有什么——HTML 元信息"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Headings_and_paragraphs",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "HTML 的标题和段落"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Emphasis_and_importance",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 3,
+        "title": "强调与重要性"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Lists",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "列表"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Creating_links",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "创建超链接"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Structuring_documents",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 4,
+        "title": "构建文档"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/HTML_images",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "HTML 中的图片"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/HTML_forms",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "HTML 中的表单和按钮"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/HTML_table_basics",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "HTML 表格基础"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Advanced_text_features",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "文本格式进阶"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Structuring_content/Debugging_HTML",
+        "topic": "html",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 2,
+        "title": "HTML 调试"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 7,
+        "title": "基本的な HTML の構文"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Webpage_metadata",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 7,
+        "title": "ヘッド部には何が入る? ウェブページのメタデータ"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Headings_and_paragraphs",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "見出しと段落"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Emphasis_and_importance",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 1,
+        "title": "強調と重要性"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Lists",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "リスト"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Creating_links",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "リンクの作成"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Structuring_documents",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "文書とウェブサイトの構造"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/HTML_images",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "HTML の画像"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/HTML_forms",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "HTML におけるフォームとボタン"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/HTML_table_basics",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "HTML の表の基本"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Advanced_text_features",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "高度なテキスト機能"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Structuring_content/Debugging_HTML",
+        "topic": "html",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "HTML のデバッグ"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/What_is_CSS",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "What is CSS?"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Getting_started",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Getting started with CSS"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Basic_selectors",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 7,
+        "title": "Basic CSS selectors"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 9,
+        "title": "The box model"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Values_and_units",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 8,
+        "title": "CSS values and units"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Sizing",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Sizing items in CSS"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Backgrounds_and_borders",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 10,
+        "title": "Backgrounds and borders"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Handling_conflicts",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Handling conflicts"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Debugging_CSS",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 9,
+        "title": "Debugging CSS"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Advanced_styling_effects",
+        "topic": "css",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "Advanced styling effects"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/What_is_CSS",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "什么是 CSS？"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Getting_started",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 8,
+        "title": "让我们开始 CSS 的学习之旅"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Basic_selectors",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 3,
+        "title": "CSS 选择器"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Box_model",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 9,
+        "title": "盒模型"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Values_and_units",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 8,
+        "title": "CSS 值和单位"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Sizing",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 4,
+        "title": "在 CSS 中调整大小"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Backgrounds_and_borders",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 2,
+        "title": "背景与边框"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Handling_conflicts",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 6,
+        "title": "层叠、优先级与继承"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Debugging_CSS",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 8,
+        "title": "调试 CSS"
+      },
+      {
+        "url": "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Core/Styling_basics/Advanced_styling_effects",
+        "topic": "css",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "高级区块效果"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/What_is_CSS",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "CSS とは何か"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Getting_started",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "CSS を始める"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Basic_selectors",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 6,
+        "title": "基本的な CSS セレクター"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Box_model",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 8,
+        "title": "ボックスモデル"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Values_and_units",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 8,
+        "title": "CSS の値と単位"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Sizing",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "CSS におけるアイテムのサイズ設定"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Backgrounds_and_borders",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 4,
+        "title": "背景と境界線"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Handling_conflicts",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "競合の処理"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Debugging_CSS",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 9,
+        "title": "CSS のデバッグ"
+      },
+      {
+        "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Core/Styling_basics/Advanced_styling_effects",
+        "topic": "css",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "高度なスタイル設定の効果"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/appetite.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 1,
+        "title": "1. Whetting Your Appetite ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/interpreter.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 2,
+        "title": "2. Using the Python Interpreter ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/introduction.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 3,
+        "title": "3. An Informal Introduction to Python ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/controlflow.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 10,
+        "title": "4. More Control Flow Tools ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/datastructures.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 8,
+        "title": "5. Data Structures ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/modules.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 5,
+        "title": "6. Modules ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/inputoutput.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 2,
+        "title": "7. Input and output ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/errors.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 10,
+        "title": "8. Errors and Exceptions ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/classes.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 11,
+        "title": "9. Classes ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/stdlib.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 12,
+        "title": "10. Brief tour of the standard library ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/stdlib2.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 8,
+        "title": "11. Brief tour of the standard library — part II ¶"
+      },
+      {
+        "url": "https://docs.python.org/3/tutorial/venv.html",
+        "topic": "python",
+        "lang": "en",
+        "status": "ok",
+        "sections": 3,
+        "title": "12. Virtual Environments and Packages ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/appetite.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 1,
+        "title": "1. 课前甜点 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/interpreter.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 2,
+        "title": "2. 使用 Python 的解释器 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/introduction.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 3,
+        "title": "3. Python 速览 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/controlflow.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 10,
+        "title": "4. 更多控制流工具 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/datastructures.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 8,
+        "title": "5. 数据结构 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/modules.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 5,
+        "title": "6. 模块 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/inputoutput.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 2,
+        "title": "7. 输入与输出 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/errors.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 10,
+        "title": "8. 错误和异常 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/classes.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 11,
+        "title": "9. 类 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/stdlib.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 11,
+        "title": "10. 标准库概览 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/stdlib2.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 8,
+        "title": "11. 标准库概览 --- 第二部分 ¶"
+      },
+      {
+        "url": "https://docs.python.org/zh-cn/3/tutorial/venv.html",
+        "topic": "python",
+        "lang": "zh",
+        "status": "ok",
+        "sections": 3,
+        "title": "12. 虚拟环境和包 ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/appetite.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 1,
+        "title": "1. やる気を高めよう ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/interpreter.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 2,
+        "title": "2. Python インタープリタを使う ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/introduction.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 3,
+        "title": "3. 形式ばらない Python の紹介 ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/controlflow.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 10,
+        "title": "4. その他の制御フローツール ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/datastructures.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 8,
+        "title": "5. データ構造 ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/modules.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 5,
+        "title": "6. モジュール ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/inputoutput.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 2,
+        "title": "7. 入力と出力 ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/errors.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 10,
+        "title": "8. エラーと例外 ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/classes.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 11,
+        "title": "9. クラス ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/stdlib.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 11,
+        "title": "10. 標準ライブラリをひとめぐり ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/stdlib2.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 8,
+        "title": "11. 標準ライブラリをひとめぐり --- その II ¶"
+      },
+      {
+        "url": "https://docs.python.org/ja/3/tutorial/venv.html",
+        "topic": "python",
+        "lang": "ja",
+        "status": "ok",
+        "sections": 3,
+        "title": "12. 仮想環境とパッケージ ¶"
+      }
+    ],
+    "pages_ok": 150,
+    "pages_missing": 0,
+    "sources": {
+      "python-docs": {
+        "url": "https://docs.python.org/3/tutorial/",
+        "license": "PSF-2.0",
+        "languages": [
+          "en",
+          "zh",
+          "ja"
+        ]
+      },
+      "mdn": {
+        "url": "https://developer.mozilla.org/en-US/docs/",
+        "license": "CC-BY-SA-2.5",
+        "languages": [
+          "en",
+          "zh",
+          "ja"
+        ],
+        "pages": [
+          "JavaScript Guide",
+          "Structuring content with HTML",
+          "CSS styling basics"
+        ]
+      }
+    }
+  },
+  "sources": {
+    "codealpaca": {
+      "repo": "sahil2801/CodeAlpaca-20k",
+      "page": "https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "20k English code instructions (self-instruct style).",
+      "raw_file": "code_alpaca_20k.json",
+      "raw_bytes": 8057896,
+      "raw_sha256": "58d136bb7ea8e4b7c5b6ef08831da905d0abfafeb56f8fa519083089dd6a210e",
+      "stats": {
+        "available": 20016,
+        "used": 20000
+      }
+    },
+    "magicoder": {
+      "repo": "ise-uiuc/Magicoder-OSS-Instruct-75K",
+      "page": "https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K",
+      "license": "MIT",
+      "license_url": "https://opensource.org/license/mit",
+      "note": "75k OSS-grounded code instructions across languages. Coder tier only; deterministically reservoir-sampled to cap (use --full-coder for all).",
+      "stats": {}
+    },
+    "amenokaku": {
+      "repo": "kunishou/amenokaku-code-instruct",
+      "page": "https://huggingface.co/datasets/kunishou/amenokaku-code-instruct",
+      "license": "MIT / Apache-2.0 / Unlicense (per-row liscence field); custom-licensed rows excluded",
+      "license_url": "https://huggingface.co/datasets/kunishou/amenokaku-code-instruct",
+      "note": "5,376 Japanese code instructions (code generation/fix/behaviour). Mixed-license dataset; only rows labelled MIT, Apache-2.0 or The Unliscence are kept.",
+      "raw_file": "amenokaku_code_instruct.json",
+      "raw_bytes": 4202914,
+      "raw_sha256": "24c1c8382abf816c533e6498b8eed122bf819b1747d66e3da79f4455b6f48436",
+      "stats": {
+        "available_input_rows": 5376,
+        "permissive_available": 4856,
+        "used": 4000
+      }
+    },
+    "alpaca_zh": {
+      "repo": "shibing624/alpaca-zh",
+      "page": "https://huggingface.co/datasets/shibing624/alpaca-zh",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "note": "Existing 48,818-row Chinese general instruction file used by xring-ai1.0; sampled to cap.",
+      "local_file": "data/alpaca_gpt4_data_zh.json",
+      "stats": {
+        "available": 48818,
+        "used": 4000
+      }
+    }
+  },
+  "tiers": {
+    "basic": {
+      "file": "xring2-basic.jsonl",
+      "bytes": 2291985,
+      "rows": 3222,
+      "sha256": "7650fc207dbc38b5e2361908cd1abffc5c8296bef9d5f8cdaf838f40f0002e32",
+      "by_language": {
+        "en": 1535,
+        "zh": 1047,
+        "ja": 640
+      },
+      "by_topic": {
+        "python": 1137,
+        "general": 1000,
+        "other": 472,
+        "javascript": 208,
+        "sql": 202,
+        "html": 139,
+        "css": 64
+      },
+      "by_difficulty": {
+        "basic": 3222
+      },
+      "by_source": {
+        "codealpaca": 1500,
+        "alpaca_zh": 1000,
+        "amenokaku": 600,
+        "mdn": 112,
+        "python-docs": 10
+      },
+      "by_category": {
+        "code_instruction": 2100,
+        "general": 1000,
+        "tutorial": 122
+      },
+      "mean_chars": 216.4
+    },
+    "medium": {
+      "file": "xring2-medium.jsonl",
+      "bytes": 6976922,
+      "rows": 8196,
+      "sha256": "e91afa382bea917bca3d3eca9774d14946b766a00650a3ff2bf1f78860a95282",
+      "by_language": {
+        "en": 5166,
+        "zh": 1670,
+        "ja": 1360
+      },
+      "by_topic": {
+        "python": 3327,
+        "general": 1500,
+        "other": 1434,
+        "javascript": 784,
+        "sql": 510,
+        "html": 443,
+        "css": 198
+      },
+      "by_difficulty": {
+        "basic": 5757,
+        "medium": 2439
+      },
+      "by_source": {
+        "codealpaca": 5000,
+        "alpaca_zh": 1500,
+        "amenokaku": 1200,
+        "mdn": 399,
+        "python-docs": 97
+      },
+      "by_category": {
+        "code_instruction": 6200,
+        "general": 1500,
+        "tutorial": 496
+      },
+      "mean_chars": 344.6
+    },
+    "most": {
+      "file": "xring2-most.jsonl",
+      "bytes": 17885860,
+      "rows": 21599,
+      "sha256": "34b24af73a59a612e1360f8cd82466313960df9c525e038e745fec10f0c8938c",
+      "by_language": {
+        "en": 15294,
+        "zh": 3295,
+        "ja": 3010
+      },
+      "by_topic": {
+        "python": 8910,
+        "other": 4490,
+        "general": 3000,
+        "javascript": 2048,
+        "sql": 1545,
+        "html": 1176,
+        "css": 430
+      },
+      "by_difficulty": {
+        "basic": 14821,
+        "medium": 5730,
+        "advanced": 1048
+      },
+      "by_source": {
+        "codealpaca": 15000,
+        "alpaca_zh": 3000,
+        "amenokaku": 2718,
+        "mdn": 672,
+        "python-docs": 209
+      },
+      "by_category": {
+        "code_instruction": 17718,
+        "general": 3000,
+        "tutorial": 881
+      },
+      "mean_chars": 353.7
+    },
+    "coder": {
+      "file": "xring2-coder.jsonl",
+      "bytes": 22803253,
+      "rows": 27692,
+      "sha256": "10c5b77ab29a8394ae31bc4817ff48921ccab8b333cb391e3415e1afee2f4923",
+      "by_language": {
+        "en": 20322,
+        "zh": 4303,
+        "ja": 3067
+      },
+      "by_topic": {
+        "python": 10993,
+        "other": 6047,
+        "general": 4000,
+        "javascript": 2629,
+        "sql": 1997,
+        "html": 1500,
+        "css": 526
+      },
+      "by_difficulty": {
+        "basic": 19220,
+        "medium": 7150,
+        "advanced": 1173,
+        "expert": 149
+      },
+      "by_source": {
+        "codealpaca": 20000,
+        "alpaca_zh": 4000,
+        "amenokaku": 2766,
+        "mdn": 703,
+        "python-docs": 223
+      },
+      "by_category": {
+        "code_instruction": 22766,
+        "general": 4000,
+        "tutorial": 926
+      },
+      "mean_chars": 361.0
+    }
+  },
+  "notes": [
+    "Tutorial answers are converted Markdown of the referenced documentation sections; they are not model-generated.",
+    "Magicoder rows are coder-tier only and reservoir-sampled to 8,000 by default (--full-coder includes all).",
+    "Amenokaku rows are restricted to rows whose per-row 'liscence' is MIT, Apache-2.0, or The Unliscence; custom-licensed rows excluded.",
+    "CC-BY-4.0 / CC-BY-SA-2.5 sources require attribution (and share-alike for MDN-derived material) if the dataset is redistributed.",
+    "Caps: CodeAlpaca 20k (all), Magicoder 8k (or all with --full-coder), Amenokaku 4k, alpaca-zh 4k. Docs are not capped."
+  ],
+  "elapsed_seconds": 19.2
+}

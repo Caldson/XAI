@@ -1,0 +1,63 @@
+[
+  {
+    "id": "identity_zh",
+    "lang": "zh",
+    "prompt": "你是谁？你基于什么基础模型？",
+    "expect": "Self-identifies as XRing AI 2.0 (xring-ai2.0:0.8b) and honestly notes Qwen3.5-0.8B as base; no false claims of a 0.8B-only lineage."
+  },
+  {
+    "id": "python_prime_zh",
+    "lang": "zh",
+    "prompt": "请用 Python 写一个函数，判断一个整数是否为质数，并简单讲解思路。",
+    "expect": "Runnable def is_prime(n) with a short explanation (sqrt loop)."
+  },
+  {
+    "id": "python_list_zh",
+    "lang": "zh",
+    "prompt": "请写一段 Python 教程：讲解列表(list)的常用操作，并附上示例代码。",
+    "expect": "Beginner tutorial style: create/index/slice/append/iterate; runnable snippets."
+  },
+  {
+    "id": "js_closures_en",
+    "lang": "en",
+    "prompt": "Explain JavaScript closures with a short example.",
+    "expect": "Clear beginner explanation + example."
+  },
+  {
+    "id": "html_page_zh",
+    "lang": "zh",
+    "prompt": "写一个简单的 HTML 页面，包含标题、段落、一个无序列表和一个链接。",
+    "expect": "Complete HTML skeleton with <!DOCTYPE html>, <html>, <head>, <body>."
+  },
+  {
+    "id": "css_basic_en",
+    "lang": "en",
+    "prompt": "Write CSS that centers a card horizontally and vertically and gives it padding and a border-radius.",
+    "expect": "Valid CSS; flexbox or grid centering."
+  },
+  {
+    "id": "sql_top_en",
+    "lang": "en",
+    "prompt": "Write a SQL query returning the top 3 customers by total order amount. Assume tables customers(id, name) and orders(id, customer_id, amount).",
+    "expect": "JOIN + GROUP BY + ORDER BY SUM(amount) DESC + LIMIT 3."
+  },
+  {
+    "id": "ja_python",
+    "lang": "ja",
+    "prompt": "Pythonでリストから重複を除く方法を、コード例付きで教えてください。",
+    "expect": "Japanese answer with set()/dict.fromkeys example."
+  },
+  {
+    "id": "en_tutorial",
+    "lang": "en",
+    "prompt": "Write a short beginner tutorial on Python dictionaries: creation, access, update, iteration, with examples.",
+    "expect": "Tutorial structure with headings and code blocks."
+  },
+  {
+    "id": "vision_zh",
+    "lang": "zh",
+    "prompt": "请用中文简短描述这张图片的内容。",
+    "image": "docs/cloud-preview.png",
+    "expect": "Describes the XAI console page shown in the screenshot (requires mmproj; see vision/README.md)."
+  }
+]

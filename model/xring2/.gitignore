@@ -1,0 +1,9 @@
+__pycache__/
+data/raw/
+data/*.jsonl
+data/build.log
+*.log
+test-outputs/
+
+_*.json
+_*.parquet
