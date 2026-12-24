@@ -26,7 +26,7 @@ XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completi
 
 ## 版本状态
 
-**图例：** 🟩Release On | 🟦Developing | 🟨Out of date | 🟧End of life
+**图例：** 🟩Release On：已发布 | 🟦Developing：开发中 | 🟨Out of date：已过时 | 🟧End of life：模型已过时且不可用，API不再提供 | 🟪Pre-release：预发布
 
 | 模型 | 2026/12/20 | 2026/12/21 | 2026/12/22 | 2026/12/23 | 2026/12/24 |
 | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,8 @@ XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completi
 - **XRing AI (legacy) — end of life**：旧版兼容线进入 end of life 阶段（路线图示意）。
 
 > 2.1 与 legacy 行仅为路线图/生命周期示意，不代表已发布的模型 ID；当前可用模型以 `GET /v1/models` 为准。交互版文档顶部有对应的生命周期表格（中文 / English / 日本語）。
+>
+> Pre-release（预发布）阶段：当前表暂无模型处于该阶段。
 
 ## 概述
 
@@ -65,7 +67,7 @@ XAI 是 XRing 的云端模型服务。当前模型目录（以 `GET /v1/models` 
 
 ## 快速开始
 
-1. 登录[控制台](https://xai.caldson.us.ci/index.html)。调用开发 API 需在 **API Keys** 创建以 `xai_` 开头的 Key，完整值只显示一次。
+1. 登录[控制台](https://xai.caldson.us.ci/index.html)。调用开发 API 需在 **API Keys** 创建 Key（新格式：`xai-` + 32 字符），完整值只显示一次；旧 `xai_...` Key 仍可使用。
 2. 设置环境变量：`XAI_BASE=https://xai.caldson.us.ci`，`XAI_TOKEN=<API Key>`。
 3. 调用：
 
@@ -127,12 +129,12 @@ console.log(data.xai_billing);
 
 | Header | 值 | 用途 |
 | --- | --- | --- |
-| `Authorization` | `Bearer <token>` | 推荐；VTX 会话 Token 或 `xai_` API Key |
+| `Authorization` | `Bearer <token>` | 推荐；VTX 会话 Token 或 API Key（新 `xai-...`；旧 `xai_...` 兼容） |
 | `x-api-key` | `<token>` | Anthropic SDK / 兼容写法 |
 | `X-XAI-Channel` | `chat` | 仅第一方聊天客户端；配合 VTX 会话 Token 才触发限免 |
 
 - **VTX 会话 Token**：登录 Vitual XRing / XAI 控制台获得。带 `X-XAI-Channel: chat` 时在限免期内免费；不带该 Header 或调用 Anthropic 仍按开发 API 计费。
-- **API Key**：以 `xai_` 开头，控制台创建。API Key 调用始终付费，不能享受聊天限免。
+- **API Key**：新 Key 格式为 `xai-` + 32 字符（如 `xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`），控制台创建；旧 `xai_...` Key 仍可使用（legacy 兼容）。API Key 调用始终付费，不能享受聊天限免。
 
 > **安全**：不要把 API Key 或 VTX Token 提交进 Git，也不要在浏览器前端直接放 API Key（CORS 允许所有来源）。浏览器端请用第一方聊天通道，或通过自己的后端转发。缺少、无效或过期 Token 返回 401。
 
@@ -182,7 +184,7 @@ print([m.id for m in models.data])
 
 限免截止：**2027-01-10T23:59:59+08:00**（Asia/Shanghai）。同时满足以下条件才免费：
 
-- 使用 **VTX 会话 Token**（不是 `xai_` API Key）；
+- 使用 **VTX 会话 Token**（不是 API Key；`xai-...` 与 legacy `xai_...` 均属 API Key）；
 - 请求带 `X-XAI-Channel: chat`；
 - 调用 OpenAI `/v1/chat/completions`（Anthropic `/v1/messages` 始终付费）。
 
@@ -471,6 +473,8 @@ print(r.json())
 ## API Key 管理
 
 管理接口需要 VTX 会话 Token。列表只返回未删除的 Key；**删除是硬删除**，删除后立即失效、不再出现在列表，且不能恢复。
+
+新 Key 格式：`xai-` + 32 字符（如 `xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`）；旧 `xai_...` Key 仍可使用（legacy 兼容）。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |

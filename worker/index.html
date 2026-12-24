@@ -159,7 +159,7 @@ input,select{font:inherit;font-size:13px;border:1px solid var(--line);border-rad
 
     <section id="apikeys" class="card panel">
       <h2>API Keys</h2>
-      <p class="desc">使用 API Key 调用 <code>https://xai.caldson.us.ci/v1/</code>：<code>Authorization: Bearer xai_...</code>。Key 只在创建时完整显示一次；删除后立即失效且无法恢复，常规 API 调用按字符计费。</p>
+      <p class="desc">使用 API Key 调用 <code>https://xai.caldson.us.ci/v1/</code>：<code>Authorization: Bearer xai-...</code>（新 Key 格式 <code>xai-</code> + 32 字符；旧 <code>xai_...</code> 仍兼容）。Key 只在创建时完整显示一次；删除后立即失效且无法恢复，常规 API 调用按字符计费。</p>
       <div class="toolbar"><input id="keyName" placeholder="Key 名称，例如 XAI Desktop" style="width:240px"><button class="primary" id="createKey">创建 API Key</button><span class="muted" id="keyHint"></span></div>
       <div id="newKey" class="alert green" style="display:none"></div>
       <div id="keyList"></div>

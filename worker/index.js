@@ -126,8 +126,17 @@ function isPeak(date = new Date()) {
   return (minutes >= 540 && minutes < 780) || (minutes >= 960 && minutes < 1080);
 }
 
-function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak, freeChat = false, modelId = DEFAULT_MODEL_ID) {
+function priceUsage(inputChars, outputChars, inputTokens, outputTokens, cachedTokens, peak, freeChat = false, modelId = DEFAULT_MODEL_ID, service = false) {
   const family = modelFamily(modelId);
+  if (service) {
+    // Dedicated service keys (XSchoolWork / QQ bot) are always free and never
+    // touch VTX billing or the MopoBowaP account.
+    return {
+      peak, factor: 1, free: true, free_until: null,
+      input_cost: 0, output_cost: 0, total: 0, charge_cents: 0, charge: "0.00",
+      title: family + " 服务密钥（免费）", description: "XAI 服务密钥，不计费"
+    };
+  }
   if (freeChat && isFreeNow()) {
     return {
       peak, factor: 1, free: true, free_until: MODEL_PRICING.freeUntil,
@@ -169,7 +178,7 @@ function tokenFrom(request) {
    that gets the limited-time chat free tier. */
 function isApiKeyToken(token) {
   if (!token) return false;
-  if (/^xai_/i.test(token)) return true;
+  if (/^xai[-_]/i.test(token)) return true;
   try {
     const part = String(token).split(".")[1];
     if (!part) return false;
@@ -195,7 +204,41 @@ async function vtxFetch(env, path, init = {}) {
   return await fetch(url, init);
 }
 
+/* Dedicated free service keys. Values come from Worker secrets and must never
+ * be logged or exposed. They map to synthetic accounts that never touch VTX,
+ * so a service call cannot read or write the MopoBowaP test account. */
+const XAI_SERVICE_KEYS = [
+  { env: "XAI_FREE_KEY_XSCHOOLWORK", login: "svc_xschoolwork", username: "XSchoolWork", serviceName: "xschoolwork" },
+  { env: "XAI_FREE_KEY_QQ", login: "svc_qq", username: "小羽 QQ 机器人", serviceName: "qq-bot" }
+];
+
+/* Constant-time-ish comparison for secret tokens (length + all chars). */
+function tokenEqual(left, right) {
+  const a = String(left || "");
+  const b = String(right || "");
+  if (!a || !b) return false;
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index += 1) {
+    diff |= (a.charCodeAt(index) || 0) ^ (b.charCodeAt(index) || 0);
+  }
+  return diff === 0;
+}
+
+function serviceAccountForToken(token, env) {
+  if (!token || !env) return null;
+  for (const item of XAI_SERVICE_KEYS) {
+    const expected = String(env[item.env] || "").trim();
+    if (expected && tokenEqual(token, expected)) {
+      return { login: item.login, username: item.username, money: "0.00", service: true, serviceName: item.serviceName };
+    }
+  }
+  return null;
+}
+
 async function getAccount(token, env) {
+  const serviceAccount = serviceAccountForToken(token, env);
+  if (serviceAccount) return serviceAccount;
   const response = await vtxFetch(env, "/api/me", { headers: { authorization: "Bearer " + token } });
   if (!response.ok) return null;
   const data = await response.json().catch(() => null);
@@ -563,10 +606,11 @@ async function handleOpenAI(request, env) {
   if (!token) return json({ error: { message: "缺少 VTX Token：请使用 Authorization: Bearer <token>", type: "unauthorized" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ error: { message: "VTX Token 无效或已过期", type: "unauthorized" } }, 401);
+  const serviceAccount = Boolean(account.service);
   const freeChat = isFreeChatRequest(request, token) && isFreeNow();
-  const budgetHit = freeChat ? null : await checkBudget(env, account.login, 1);
+  const budgetHit = (freeChat || serviceAccount) ? null : await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ error: { message: `已超过${budgetHit.period === "daily" ? "每日" : budgetHit.period === "weekly" ? "每周" : "每月"}预算（${budgetHit.limit} VTX），当前已消费 ${budgetHit.spent.toFixed(2)} VTX`, type: "budget_exceeded" } }, 402);
-  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account, freeChat, modelId) : "";
+  const context = shouldInjectUsage(body.messages) && !serviceAccount ? await usageContext(env, account, freeChat, modelId) : "";
   const sentMessages = prepareMessages(body.messages, context, modelId);
   const tools = Array.isArray(body.tools) && body.tools.length ? body.tools : (env.XAI_TOOLS_DEFAULT !== "false" ? TOOL_SPECS : []);
   const options = { model: modelId, max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
@@ -578,7 +622,7 @@ async function handleOpenAI(request, env) {
   }
   const content = result.choices && result.choices[0] && result.choices[0].message ? (result.choices[0].message.content || "") : "";
   const usage = result.usage || {};
-  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak(), freeChat, modelId);
+  const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak(), freeChat, modelId, serviceAccount);
   let billingResult = null;
   try { billingResult = await bill(token, pricing, env); } catch (error) { billingResult = { error: String(error.message || error) }; }
   const billing = { ...pricing, billed: Boolean(billingResult && !billingResult.error && !billingResult.skipped), skipped: Boolean(billingResult && billingResult.skipped), error: billingResult && billingResult.error ? billingResult.error : undefined };
@@ -621,9 +665,10 @@ async function handleAnthropic(request, env) {
   if (!token) return json({ type: "error", error: { type: "authentication_error", message: "缺少 VTX Token" } }, 401);
   const account = await getAccount(token, env);
   if (!account) return json({ type: "error", error: { type: "authentication_error", message: "VTX Token 无效或已过期" } }, 401);
-  const budgetHit = await checkBudget(env, account.login, 1);
+  const serviceAccount = Boolean(account.service);
+  const budgetHit = serviceAccount ? null : await checkBudget(env, account.login, 1);
   if (budgetHit) return json({ type: "error", error: { type: "rate_limit_error", message: "预算已用完" } }, 402);
-  const context = shouldInjectUsage(body.messages) ? await usageContext(env, account, false, modelId) : "";
+  const context = shouldInjectUsage(body.messages) && !serviceAccount ? await usageContext(env, account, false, modelId) : "";
   const converted = anthropicToOpenAI(body);
   const inputChars = messageChars(converted.messages);
   converted.messages = prepareMessages(converted.messages, context, modelId);
@@ -637,15 +682,17 @@ async function handleAnthropic(request, env) {
   const message = (result.choices && result.choices[0] && result.choices[0].message) || {};
   const content = message.content || "";
   const usage = result.usage || {};
-  const pricing = priceUsage(inputChars, String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak(), false, modelId);
+  const pricing = priceUsage(inputChars, String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, 0, isPeak(), false, modelId, serviceAccount);
   let billing = null;
   try { billing = await bill(token, pricing, env); } catch (error) { billing = { error: String(error.message || error) }; }
-  await appendUsage(env, account.login, {
-    at: Date.now(), model: modelId, prompt_tokens: Number(usage.prompt_tokens) || 0,
-    completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: 0,
-    input_chars: inputChars, output_chars: String(content).length, cost_cents: pricing.charge_cents,
-    peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error && !billing.skipped)
-  });
+  if (!serviceAccount) {
+    await appendUsage(env, account.login, {
+      at: Date.now(), model: modelId, prompt_tokens: Number(usage.prompt_tokens) || 0,
+      completion_tokens: Number(usage.completion_tokens) || 0, cached_tokens: 0,
+      input_chars: inputChars, output_chars: String(content).length, cost_cents: pricing.charge_cents,
+      peak: pricing.peak, period: pricing.period, billed: Boolean(billing && !billing.error && !billing.skipped)
+    });
+  }
   const blocks = [];
   if (message.tool_calls && message.tool_calls.length) {
     for (const call of message.tool_calls) {

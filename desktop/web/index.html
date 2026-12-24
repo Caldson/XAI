@@ -173,7 +173,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
     <div class="actions"><button class="btn" data-close="authModal">取消</button><button class="btn primary" id="authLoginBtn">登录并使用云端</button></div>
   </div>
   <div class="fine" style="text-align:center">还没有账号或 API Key？<a href="https://xsmmc.caldson.us.ci/" target="_blank" rel="noopener">前往 Vitual XRing</a> 注册 / 创建 API Key</div>
-  <div class="field" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><label>或者粘贴 API Key（xai_…）</label><div class="row"><input id="apiKeyInput" placeholder="xai_..."><button class="btn" id="useApiKeyBtn">使用 Key</button></div></div>
+  <div class="field" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><label>或者粘贴 API Key（xai-…）</label><div class="row"><input id="apiKeyInput" placeholder="xai-...（新格式：xai- + 32 字符；旧 xai_ 也兼容）"><button class="btn" id="useApiKeyBtn">使用 Key</button></div></div>
 </div></div>
 
 <div class="modal" id="settingsModal"><div class="box">
@@ -852,7 +852,7 @@ function improveTruncate(value, max) {
 }
 function improveSanitizeText(value) {
   return String(value == null ? "" : value)
-    .replace(/\bxai_[A-Za-z0-9._-]{8,}/g, "[已隐藏 Token]")
+    .replace(/\bxai[-_][A-Za-z0-9._-]{8,}/g, "[已隐藏 Token]")
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi, "Bearer [已隐藏 Token]")
     .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, "[已隐藏 API Key]");
 }

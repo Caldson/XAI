@@ -54,7 +54,9 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 .lc-legend-item.developing{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
 .lc-legend-item.outdated{background:#fffbeb;color:#92400e;border-color:#fde68a}
 .lc-legend-item.eol{background:#fff7ed;color:#c2410c;border-color:#fed7aa}
+.lc-legend-item.pre{background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe}
 .lc-sep{color:#cbd5e1;font-size:11px}
+.lc-group{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .lc-table-wrap{margin:0;background:#fff}
 .lifecycle-table{min-width:660px;font-size:12.5px;line-height:1.5}
 .lifecycle-table th,.lifecycle-table td{padding:8px 10px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -69,6 +71,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 .lifecycle-table .lc-cell.developing{background:#eff6ff;color:#1d4ed8}
 .lifecycle-table .lc-cell.outdated{background:#fffbeb;color:#92400e}
 .lifecycle-table .lc-cell.eol{background:#fff7ed;color:#c2410c}
+.lifecycle-table .lc-cell.pre{background:#f5f3ff;color:#6d28d9}
 .lc-note{font-size:12px;color:var(--muted);line-height:1.6;margin:9px 2px 0}
 @media(max-width:640px){.lifecycle-wrap{padding:11px 11px 9px}.lc-legend{font-size:11px;gap:5px 6px}}
 .footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:#9ca3af;font-size:12.5px}
@@ -106,7 +109,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h2>版本状态</h2>
   <p>XRing AI 2.0 是当前发布版本；XRing AI 1.0 已过时，仅作为 legacy 兼容保留。下表按日期列出各代模型的生命周期阶段（路线图）。</p>
   <div class="lifecycle-wrap" role="region" aria-label="XRing AI 模型生命周期">
-    <div class="lc-legend" aria-label="图例"><span class="lc-legend-item release">🟩Release On</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life</span></div>
+    <div class="lc-legend" aria-label="图例"><span class="lc-legend-item release">🟩Release On：已发布</span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing：开发中</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date：已过时</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life：模型已过时且不可用，API不再提供</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item pre">🟪Pre-release：预发布</span></span></div>
     <div class="table-wrap lc-table-wrap"><table class="lifecycle-table">
       <thead><tr><th scope="col">模型</th><th scope="col">2026/12/20</th><th scope="col">2026/12/21</th><th scope="col">2026/12/22</th><th scope="col">2026/12/23</th><th scope="col">2026/12/24</th></tr></thead>
       <tbody>
@@ -117,6 +120,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
       </tbody>
     </table></div>
     <p class="lc-note">说明：2.1 与 legacy 行仅为路线图/生命周期示意——XRing AI 2.1 仍在开发中（developing），尚未发布，不在 <code>/v1/models</code> 中；legacy 表示旧版兼容线进入 end of life 阶段。当前可用模型仍以 <code>GET /v1/models</code> 为准（2.0 的 <code>0.5b</code> / <code>0.8b</code> 已发布，<code>1b</code> 仍在规划中）。</p>
+    <p class="lc-note lc-pre-note">Pre-release（预发布）阶段：当前表暂无模型处于该阶段。</p>
   </div>
 </section>
 
@@ -144,7 +148,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="quickstart">
   <h2>快速开始</h2>
   <ol>
-    <li>登录 <a href="/index.html">控制台</a>。要调用开发 API，在 <strong>API Keys</strong> 区域创建一个以 <code>xai_</code> 开头的 Key；Key 只在创建时完整显示一次。</li>
+    <li>登录 <a href="/index.html">控制台</a>。要调用开发 API，在 <strong>API Keys</strong> 区域创建一个 Key（新格式：<code>xai-</code> + 32 字符）；Key 只在创建时完整显示一次。旧 <code>xai_...</code> Key 仍可使用。</li>
     <li>设置环境变量（示例）：<code>XAI_BASE=https://xai.caldson.us.ci</code>，<code>XAI_TOKEN=你的 API Key</code>。API Key 调用始终按开发 API 计费。</li>
     <li>发送第一条对话：</li>
   </ol>
@@ -169,13 +173,13 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <p>每个请求都需要一个 Token，支持以下 Header（二选一）：</p>
   <div class="table-wrap"><table>
     <tr><th>Header</th><th>值</th><th>用途</th></tr>
-    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>推荐；VTX 会话 Token 或 <code>xai_</code> API Key。</td></tr>
+    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>推荐；VTX 会话 Token 或 API Key（新 <code>xai-...</code>；旧 <code>xai_...</code> 兼容）。</td></tr>
     <tr><td><code>x-api-key</code></td><td><code>&lt;token&gt;</code></td><td>Anthropic SDK / 兼容写法。</td></tr>
     <tr><td><code>X-XAI-Channel</code></td><td><code>chat</code></td><td>仅第一方聊天客户端；配合 VTX 会话 Token 才触发限免。</td></tr>
   </table></div>
   <ul>
     <li><strong>VTX 会话 Token：</strong>登录 Vitual XRing / XAI 控制台后获得。带 <code>X-XAI-Channel: chat</code> 时在限免期内免费；不带该 Header 或调用 Anthropic 时仍按开发 API 计费。</li>
-    <li><strong>API Key：</strong>以 <code>xai_</code> 开头，在控制台创建。API Key 调用始终付费，不能享受聊天限免。</li>
+    <li><strong>API Key：</strong>新 Key 格式为 <code>xai-</code> + 32 字符（如 <code>xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code>），在控制台创建；旧 <code>xai_...</code> Key 仍可使用（legacy 兼容）。API Key 调用始终付费，不能享受聊天限免。</li>
   </ul>
   <div class="callout warn"><strong>安全：</strong>不要把 API Key 或 VTX Token 提交到 Git，也不要在浏览器前端直接放 API Key（CORS 允许所有来源，Key 会被任何访问者拿走）。浏览器端请使用第一方聊天通道，或通过你自己的后端转发请求。</div>
   <p>缺少 Token、Token 无效或过期会返回 HTTP 401。</p>
@@ -205,7 +209,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h3>AI 聊天限免</h3>
   <p><strong>限免截止：</strong><code>2027-01-10T23:59:59+08:00</code>（Asia/Shanghai）。同时满足以下条件时免费：</p>
   <ul>
-    <li>使用 <strong>VTX 会话 Token</strong>（不是 <code>xai_</code> API Key）；</li>
+    <li>使用 <strong>VTX 会话 Token</strong>（不是 API Key；<code>xai-...</code> 与 legacy <code>xai_...</code> 均属 API Key）；</li>
     <li>请求带 <code>X-XAI-Channel: chat</code>；</li>
     <li>调用的是 OpenAI <code>/v1/chat/completions</code>（Anthropic <code>/v1/messages</code> 始终付费）。</li>
   </ul>
@@ -328,6 +332,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="keys">
   <h2>API Key 管理</h2>
   <p>管理接口需要 VTX 会话 Token。Key 列表只返回未删除的 Key；<strong>删除是硬删除</strong>，删除后立即失效且不会出现在列表中，不能“恢复”。</p>
+  <p>新 Key 格式：<code>xai-</code> + 32 字符（如 <code>xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code>）；旧 <code>xai_...</code> Key 仍可使用（legacy 兼容）。</p>
   <div class="table-wrap"><table>
     <tr><th>方法</th><th>路径</th><th>说明</th></tr>
     <tr><td><span class="method get">GET</span></td><td><code>/api/me/apikeys</code></td><td>列出当前用户的 Key（仅未删除）。</td></tr>
@@ -377,7 +382,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h2>Model lifecycle</h2>
   <p>XRing AI 2.0 is the current release; XRing AI 1.0 is out of date and kept only as a legacy compatibility path. The table below lists each generation's lifecycle stage by date (roadmap).</p>
   <div class="lifecycle-wrap" role="region" aria-label="XRing AI model lifecycle">
-    <div class="lc-legend" aria-label="Legend"><span class="lc-legend-item release">🟩Release On</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life</span></div>
+    <div class="lc-legend" aria-label="Legend"><span class="lc-legend-item release">🟩Release On: Released</span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing: In development</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date: Deprecated</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life: Model is outdated and unavailable; no longer provided by the API</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item pre">🟪Pre-release: Pre-release</span></span></div>
     <div class="table-wrap lc-table-wrap"><table class="lifecycle-table">
       <thead><tr><th scope="col">Model</th><th scope="col">2026/12/20</th><th scope="col">2026/12/21</th><th scope="col">2026/12/22</th><th scope="col">2026/12/23</th><th scope="col">2026/12/24</th></tr></thead>
       <tbody>
@@ -388,6 +393,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
       </tbody>
     </table></div>
     <p class="lc-note">Note: the 2.1 and legacy rows are roadmap/lifecycle only — XRing AI 2.1 is still developing and has not been released, so it is not in <code>/v1/models</code>; legacy marks the end-of-life stage of the old compatibility line. The live catalog remains authoritative via <code>GET /v1/models</code> (2.0 <code>0.5b</code> / <code>0.8b</code> released; <code>1b</code> still planned).</p>
+    <p class="lc-note lc-pre-note">Pre-release stage: no model is currently in this stage in the table.</p>
   </div>
 </section>
 
@@ -415,7 +421,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="quickstart">
   <h2>Quick start</h2>
   <ol>
-    <li>Sign in to the <a href="/index.html">console</a>. For the developer API, create an API key starting with <code>xai_</code> under <strong>API Keys</strong>. The full key is shown only once.</li>
+    <li>Sign in to the <a href="/index.html">console</a>. For the developer API, create an API key under <strong>API Keys</strong> (new format: <code>xai-</code> + 32 characters). The full key is shown only once. Legacy <code>xai_...</code> keys still work.</li>
     <li>Set environment variables: <code>XAI_BASE=https://xai.caldson.us.ci</code> and <code>XAI_TOKEN=your API key</code>. API key calls are always billed as developer API usage.</li>
     <li>Send your first chat request:</li>
   </ol>
@@ -440,13 +446,13 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <p>Every request needs a token. Use either header:</p>
   <div class="table-wrap"><table>
     <tr><th>Header</th><th>Value</th><th>Purpose</th></tr>
-    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>Recommended; a VTX session token or an <code>xai_</code> API key.</td></tr>
+    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>Recommended; a VTX session token or an API key (new <code>xai-...</code>; legacy <code>xai_...</code> supported).</td></tr>
     <tr><td><code>x-api-key</code></td><td><code>&lt;token&gt;</code></td><td>Anthropic SDK / compatible clients.</td></tr>
     <tr><td><code>X-XAI-Channel</code></td><td><code>chat</code></td><td>First-party chat clients only; with a VTX session token it enables free chat.</td></tr>
   </table></div>
   <ul>
     <li><strong>VTX session token:</strong> obtained after signing in to Vitual XRing / the XAI console. With <code>X-XAI-Channel: chat</code> it is free during the promotion; without it, or on Anthropic endpoints, it is billed as developer API usage.</li>
-    <li><strong>API key:</strong> starts with <code>xai_</code> and is created in the console. API key calls are always billed and never qualify for free chat.</li>
+    <li><strong>API key:</strong> new keys use the format <code>xai-</code> + 32 characters (e.g. <code>xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code>) and are created in the console; legacy <code>xai_...</code> keys still work. API key calls are always billed and never qualify for free chat.</li>
   </ul>
   <div class="callout warn"><strong>Security:</strong> never commit API keys or VTX tokens, and do not put an API key in browser code (CORS allows all origins). Use the first-party chat channel in browsers, or proxy calls through your own backend.</div>
   <p>Missing, invalid or expired tokens return HTTP 401.</p>
@@ -476,7 +482,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h3>Free AI chat</h3>
   <p><strong>Free until:</strong> <code>2027-01-10T23:59:59+08:00</code> (Asia/Shanghai). A request is free only when all of these hold:</p>
   <ul>
-    <li>it uses a <strong>VTX session token</strong> (not an <code>xai_</code> API key);</li>
+    <li>it uses a <strong>VTX session token</strong> (not an API key; both <code>xai-...</code> and legacy <code>xai_...</code> count as API keys);</li>
     <li>it sends <code>X-XAI-Channel: chat</code>;</li>
     <li>it targets OpenAI <code>/v1/chat/completions</code>. Anthropic <code>/v1/messages</code> is always billed.</li>
   </ul>
@@ -599,6 +605,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="keys">
   <h2>API key management</h2>
   <p>Management endpoints require a VTX session token. The list returns only non-deleted keys. <strong>Deletion is permanent</strong>: a deleted key stops working immediately, disappears from the list, and cannot be restored.</p>
+  <p>New keys use the format <code>xai-</code> + 32 characters (e.g. <code>xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code>); legacy <code>xai_...</code> keys still work.</p>
   <div class="table-wrap"><table>
     <tr><th>Method</th><th>Path</th><th>Description</th></tr>
     <tr><td><span class="method get">GET</span></td><td><code>/api/me/apikeys</code></td><td>List the user's keys (non-deleted only).</td></tr>
@@ -648,7 +655,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h2>モデルの状態</h2>
   <p>XRing AI 2.0 が現行リリースです。XRing AI 1.0 は out of date（旧版）で、legacy 互換としてのみ残しています。以下の表は各世代のライフサイクル段階を日付別に示します（ロードマップ）。</p>
   <div class="lifecycle-wrap" role="region" aria-label="XRing AI モデルライフサイクル">
-    <div class="lc-legend" aria-label="凡例"><span class="lc-legend-item release">🟩Release On</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life</span></div>
+    <div class="lc-legend" aria-label="凡例"><span class="lc-legend-item release">🟩Release On：リリース済み</span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing：開発中</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date：旧版（非推奨）</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life：モデルは旧式で利用不可、API での提供終了</span></span> <span class="lc-group"><span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item pre">🟪Pre-release：プレリリース</span></span></div>
     <div class="table-wrap lc-table-wrap"><table class="lifecycle-table">
       <thead><tr><th scope="col">モデル</th><th scope="col">2026/12/20</th><th scope="col">2026/12/21</th><th scope="col">2026/12/22</th><th scope="col">2026/12/23</th><th scope="col">2026/12/24</th></tr></thead>
       <tbody>
@@ -659,6 +666,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
       </tbody>
     </table></div>
     <p class="lc-note">注記：2.1 と legacy の行はロードマップ／ライフサイクルのみの表示です。XRing AI 2.1 は開発中（developing）で未リリースのため <code>/v1/models</code> には含まれません。legacy は旧互換ラインの end of life 段階を示します。現在のモデル一覧は <code>GET /v1/models</code> が正です（2.0 の <code>0.5b</code> / <code>0.8b</code> は公開済み、<code>1b</code> は計画中）。</p>
+    <p class="lc-note lc-pre-note">Pre-release（プレリリース）段階：現在の表にこの段階のモデルはありません。</p>
   </div>
 </section>
 
@@ -686,7 +694,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="quickstart">
   <h2>クイックスタート</h2>
   <ol>
-    <li><a href="/index.html">コンソール</a>にログインします。開発 API を使う場合は <strong>API Keys</strong> で <code>xai_</code> で始まる API キーを作成します。完全なキーは作成時に一度だけ表示されます。</li>
+    <li><a href="/index.html">コンソール</a>にログインします。開発 API を使う場合は <strong>API Keys</strong> でキーを作成します（新形式：<code>xai-</code> + 32 文字）。完全なキーは作成時に一度だけ表示されます。旧 <code>xai_...</code> キーも引き続き利用できます。</li>
     <li>環境変数を設定します：<code>XAI_BASE=https://xai.caldson.us.ci</code>、<code>XAI_TOKEN=API キー</code>。API キーでの呼び出しは常に開発 API として課金されます。</li>
     <li>最初のチャットリクエストを送信します：</li>
   </ol>
@@ -711,13 +719,13 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <p>すべてのリクエストにトークンが必要です。次のいずれかのヘッダーを使用します：</p>
   <div class="table-wrap"><table>
     <tr><th>ヘッダー</th><th>値</th><th>用途</th></tr>
-    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>推奨。VTX セッショントークンまたは <code>xai_</code> API キー。</td></tr>
+    <tr><td><code>Authorization</code></td><td><code>Bearer &lt;token&gt;</code></td><td>推奨。VTX セッショントークンまたは API キー（新 <code>xai-...</code>；旧 <code>xai_...</code> 互換）。</td></tr>
     <tr><td><code>x-api-key</code></td><td><code>&lt;token&gt;</code></td><td>Anthropic SDK / 互換クライアント。</td></tr>
     <tr><td><code>X-XAI-Channel</code></td><td><code>chat</code></td><td>ファーストパーティのチャットクライアント専用。VTX セッショントークンと併用で無料チャット。</td></tr>
   </table></div>
   <ul>
     <li><strong>VTX セッショントークン：</strong>Vitual XRing / XAI コンソールのログイン後に取得。<code>X-XAI-Channel: chat</code> を付けると期間中は無料、付けない場合や Anthropic では通常課金。</li>
-    <li><strong>API キー：</strong><code>xai_</code> で始まり、コンソールで作成。常に課金され、無料チャットの対象外です。</li>
+    <li><strong>API キー：</strong>新キーは <code>xai-</code> + 32 文字（例：<code>xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code>）で、コンソールで作成します。旧 <code>xai_...</code> キーも引き続き利用可能（legacy 互換）。常に課金され、無料チャットの対象外です。</li>
   </ul>
   <div class="callout warn"><strong>セキュリティ：</strong>API キーや VTX トークンを Git にコミットしないでください。CORS は全オリジンを許可するため、ブラウザのコードに API キーを置かないでください。ブラウザではファーストパーティのチャット経路を使うか、自前のバックエンド経由で呼び出してください。</div>
   <p>トークンがない、無効、期限切れの場合は HTTP 401 を返します。</p>
@@ -747,7 +755,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h3>AI チャット無料キャンペーン</h3>
   <p><strong>無料期限：</strong><code>2027-01-10T23:59:59+08:00</code>（Asia/Shanghai）。以下のすべてを満たす場合のみ無料です：</p>
   <ul>
-    <li><strong>VTX セッショントークン</strong>を使用（<code>xai_</code> API キーではない）；</li>
+    <li><strong>VTX セッショントークン</strong>を使用（API キーではない。<code>xai-...</code> と legacy <code>xai_...</code> はどちらも API キー）；</li>
     <li><code>X-XAI-Channel: chat</code> を送信；</li>
     <li>OpenAI <code>/v1/chat/completions</code> を呼び出す。Anthropic <code>/v1/messages</code> は常に課金。</li>
   </ul>
@@ -870,6 +878,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="keys">
   <h2>API キー管理</h2>
   <p>管理 API には VTX セッショントークンが必要です。一覧は削除されていないキーのみを返します。<strong>削除は完全削除</strong>で、即時に無効化され、一覧から消え、復元できません。</p>
+  <p>新キーの形式は <code>xai-</code> + 32 文字（例：<code>xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code>）。旧 <code>xai_...</code> キーも引き続き利用可能（legacy 互換）。</p>
   <div class="table-wrap"><table>
     <tr><th>メソッド</th><th>パス</th><th>説明</th></tr>
     <tr><td><span class="method get">GET</span></td><td><code>/api/me/apikeys</code></td><td>キー一覧（削除済みを除く）。</td></tr>
@@ -913,7 +922,8 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 const CODE = {
 quickstart: {
 curl: `# export XAI_BASE=https://xai.caldson.us.ci
-# export XAI_TOKEN=xai_...   # API Key（付费），或 VTX 会话 Token（带 X-XAI-Channel: chat 时限免）
+# 新 API Key = xai- + 32 字符（如 xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx）；旧 xai_... 仍兼容
+# export XAI_TOKEN=xai-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx   # 或 VTX 会话 Token（带 X-XAI-Channel: chat 时限免）
 curl "$XAI_BASE/v1/chat/completions" \\
   -H "Authorization: Bearer $XAI_TOKEN" \\
   -H "Content-Type: application/json" \\
