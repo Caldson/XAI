@@ -47,18 +47,30 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 .method{font:700 11px/1 ui-monospace,Consolas,monospace;padding:5px 8px;border-radius:6px;color:#fff;background:#2563eb;letter-spacing:.05em}
 .method.get{background:#059669}.method.delete{background:#dc2626}.method.post{background:#2563eb}
 .endpoint code{background:#f5f6fa;padding:5px 8px;font-size:12.5px}
-.model-status{border:1px solid var(--line);border-radius:12px;padding:16px 18px 10px;background:linear-gradient(180deg,#fbfcff,#fff);margin:14px 0 18px}
-.ms-row{display:grid;grid-template-columns:minmax(210px,1.15fr) 2.2fr auto;align-items:center;gap:12px;padding:8px 0}
-.ms-name{font-size:13px;font-weight:700;color:#111827;white-space:nowrap}
-.ms-name span{font-weight:500;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.ms-track{height:14px;border-radius:999px;background:#eef2f7;overflow:hidden;min-width:100px}
-.ms-fill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#4d6bfe,#8aa2ff)}
-.ms-fill.old{width:52%;background:linear-gradient(90deg,#f59e0b,#fbbf24)}
-.ms-status{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
-.ms-status.on{background:#ecfdf5;color:#047857}
-.ms-status.old{background:#fffbeb;color:#92400e}
-.ms-note{font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:9px;margin-top:4px;line-height:1.6}
-@media(max-width:640px){.ms-row{grid-template-columns:1fr auto;gap:4px 10px}.ms-track{grid-column:1/-1;order:3}.ms-name{white-space:normal}.model-status{padding:12px 13px 8px}}
+.lifecycle-wrap{border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;background:linear-gradient(180deg,#fbfcff,#fff);margin:14px 0 18px}
+.lc-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12px;color:#374151;margin:0 0 11px;line-height:1.5}
+.lc-legend-item{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;white-space:nowrap;font-weight:600;border:1px solid transparent}
+.lc-legend-item.release{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.lc-legend-item.developing{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.lc-legend-item.outdated{background:#fffbeb;color:#92400e;border-color:#fde68a}
+.lc-legend-item.eol{background:#fff7ed;color:#c2410c;border-color:#fed7aa}
+.lc-sep{color:#cbd5e1;font-size:11px}
+.lc-table-wrap{margin:0;background:#fff}
+.lifecycle-table{min-width:660px;font-size:12.5px;line-height:1.5}
+.lifecycle-table th,.lifecycle-table td{padding:8px 10px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line);white-space:nowrap}
+.lifecycle-table thead th{background:#fafbfc;color:#4b5563;font-weight:700;font-size:12px}
+.lifecycle-table th:first-child,.lifecycle-table td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;min-width:150px}
+.lifecycle-table thead th:first-child{background:#fafbfc;z-index:2}
+.lifecycle-table tbody tr:last-child th,.lifecycle-table tbody tr:last-child td{border-bottom:0}
+.lifecycle-table tbody th{font-size:12.5px;font-weight:700;color:#111827;background:#fff}
+.lifecycle-table .lc-empty{background:#fcfcfd}
+.lifecycle-table .lc-cell{font-weight:700;font-size:11.5px;letter-spacing:.1px;border-radius:0}
+.lifecycle-table .lc-cell.release{background:#ecfdf5;color:#047857}
+.lifecycle-table .lc-cell.developing{background:#eff6ff;color:#1d4ed8}
+.lifecycle-table .lc-cell.outdated{background:#fffbeb;color:#92400e}
+.lifecycle-table .lc-cell.eol{background:#fff7ed;color:#c2410c}
+.lc-note{font-size:12px;color:var(--muted);line-height:1.6;margin:9px 2px 0}
+@media(max-width:640px){.lifecycle-wrap{padding:11px 11px 9px}.lc-legend{font-size:11px;gap:5px 6px}}
 .footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--line);color:#9ca3af;font-size:12.5px}
 @media(max-width:1000px){main{padding:28px 28px 70px}.sidebar{width:190px;flex-basis:190px;padding-left:14px}}
 @media(max-width:860px){.layout{display:block}.sidebar{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:9px 16px;white-space:nowrap}.sidebar h3{display:none}.sidebar a{display:inline-block;margin:0;padding:5px 9px}main{max-width:none;padding:24px 18px 60px}.doc-hero h1{font-size:27px}.topbar{padding:8px 14px;gap:10px}.top-actions{gap:8px}.switch-label{display:none}section.doc-section h2{font-size:21px}}
@@ -92,19 +104,19 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 
 <section class="doc-section" id="model-status">
   <h2>版本状态</h2>
-  <p>XRing AI 2.0 是当前发布版本；XRing AI 1.0 已过时，仅作为 legacy 兼容保留。</p>
-  <div class="model-status" role="img" aria-label="XRing AI 2.0 (xring-ai2.0) release on; XRing AI 1.0 (xring-ai1.0) out of date">
-    <div class="ms-row">
-      <div class="ms-name">XRing AI 2.0 <span>(xring-ai2.0)</span></div>
-      <div class="ms-track"><div class="ms-fill"></div></div>
-      <div class="ms-status on">release on</div>
-    </div>
-    <div class="ms-row">
-      <div class="ms-name">XRing AI 1.0 <span>(xring-ai1.0)</span></div>
-      <div class="ms-track"><div class="ms-fill old"></div></div>
-      <div class="ms-status old">out of date</div>
-    </div>
-    <div class="ms-note">条形图示意：2.0 为当前版本（0.5b / 0.8b 已发布；1b 仍在规划中）；1.0 已过时，仅保留 legacy 兼容，后续将逐步退出。</div>
+  <p>XRing AI 2.0 是当前发布版本；XRing AI 1.0 已过时，仅作为 legacy 兼容保留。下表按日期列出各代模型的生命周期阶段（路线图）。</p>
+  <div class="lifecycle-wrap" role="region" aria-label="XRing AI 模型生命周期">
+    <div class="lc-legend" aria-label="图例"><span class="lc-legend-item release">🟩Release On</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life</span></div>
+    <div class="table-wrap lc-table-wrap"><table class="lifecycle-table">
+      <thead><tr><th scope="col">模型</th><th scope="col">2026/12/20</th><th scope="col">2026/12/21</th><th scope="col">2026/12/22</th><th scope="col">2026/12/23</th><th scope="col">2026/12/24</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">XRing AI 2.1</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell developing">developing</td></tr>
+        <tr><th scope="row">XRing AI 2.0</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell release">release on</td><td class="lc-empty"></td></tr>
+        <tr><th scope="row">XRing AI 1.0</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell outdated">out of date</td><td class="lc-empty"></td><td class="lc-empty"></td></tr>
+        <tr><th scope="row">XRing AI (legacy)</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell eol">end of life</td></tr>
+      </tbody>
+    </table></div>
+    <p class="lc-note">说明：2.1 与 legacy 行仅为路线图/生命周期示意——XRing AI 2.1 仍在开发中（developing），尚未发布，不在 <code>/v1/models</code> 中；legacy 表示旧版兼容线进入 end of life 阶段。当前可用模型仍以 <code>GET /v1/models</code> 为准（2.0 的 <code>0.5b</code> / <code>0.8b</code> 已发布，<code>1b</code> 仍在规划中）。</p>
   </div>
 </section>
 
@@ -136,6 +148,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
     <li>设置环境变量（示例）：<code>XAI_BASE=https://xai.caldson.us.ci</code>，<code>XAI_TOKEN=你的 API Key</code>。API Key 调用始终按开发 API 计费。</li>
     <li>发送第一条对话：</li>
   </ol>
+  <p>Python 依赖：<code>pip install openai anthropic httpx</code>（对话/流式/工具/模型列表用 <code>openai</code>，Anthropic 用 <code>anthropic</code>，管理接口 <code>/api/me/*</code> 用 <code>httpx</code>）。</p>
   <div class="code-slot" data-code="quickstart"></div>
   <p>成功时返回 OpenAI 风格的 <code>chat.completion</code>，其中 <code>choices[0].message.content</code> 是回答；<code>xai_billing</code> 包含本次计费，<code>xai_backend</code> 标明实际后端（<code>upstream</code> 或 <code>workers-ai</code>）。</p>
   <pre><code>{
@@ -362,19 +375,19 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 
 <section class="doc-section" id="model-status">
   <h2>Model lifecycle</h2>
-  <p>XRing AI 2.0 is the current release; XRing AI 1.0 is out of date and kept only as a legacy compatibility path.</p>
-  <div class="model-status" role="img" aria-label="XRing AI 2.0 (xring-ai2.0) release on; XRing AI 1.0 (xring-ai1.0) out of date">
-    <div class="ms-row">
-      <div class="ms-name">XRing AI 2.0 <span>(xring-ai2.0)</span></div>
-      <div class="ms-track"><div class="ms-fill"></div></div>
-      <div class="ms-status on">release on</div>
-    </div>
-    <div class="ms-row">
-      <div class="ms-name">XRing AI 1.0 <span>(xring-ai1.0)</span></div>
-      <div class="ms-track"><div class="ms-fill old"></div></div>
-      <div class="ms-status old">out of date</div>
-    </div>
-    <div class="ms-note">Schematic bars: 2.0 is current (0.5b / 0.8b released; 1b still planned); 1.0 is out of date legacy and will be phased out.</div>
+  <p>XRing AI 2.0 is the current release; XRing AI 1.0 is out of date and kept only as a legacy compatibility path. The table below lists each generation's lifecycle stage by date (roadmap).</p>
+  <div class="lifecycle-wrap" role="region" aria-label="XRing AI model lifecycle">
+    <div class="lc-legend" aria-label="Legend"><span class="lc-legend-item release">🟩Release On</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life</span></div>
+    <div class="table-wrap lc-table-wrap"><table class="lifecycle-table">
+      <thead><tr><th scope="col">Model</th><th scope="col">2026/12/20</th><th scope="col">2026/12/21</th><th scope="col">2026/12/22</th><th scope="col">2026/12/23</th><th scope="col">2026/12/24</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">XRing AI 2.1</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell developing">developing</td></tr>
+        <tr><th scope="row">XRing AI 2.0</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell release">release on</td><td class="lc-empty"></td></tr>
+        <tr><th scope="row">XRing AI 1.0</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell outdated">out of date</td><td class="lc-empty"></td><td class="lc-empty"></td></tr>
+        <tr><th scope="row">XRing AI (legacy)</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell eol">end of life</td></tr>
+      </tbody>
+    </table></div>
+    <p class="lc-note">Note: the 2.1 and legacy rows are roadmap/lifecycle only — XRing AI 2.1 is still developing and has not been released, so it is not in <code>/v1/models</code>; legacy marks the end-of-life stage of the old compatibility line. The live catalog remains authoritative via <code>GET /v1/models</code> (2.0 <code>0.5b</code> / <code>0.8b</code> released; <code>1b</code> still planned).</p>
   </div>
 </section>
 
@@ -387,7 +400,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
     <tr><td><code>xring-ai2.0:0.5b</code></td><td>XRing AI 2.0 0.5B · default · Beta</td><td>Qwen3.5-0.8B base + 16-step CPU LoRA (basic data). The tier name is not the real parameter count.</td></tr>
     <tr><td><code>xring-ai2.0:0.8b</code></td><td>XRing AI 2.0 0.8B · Beta</td><td>Same base + medium data 16-step PoC; used by the Vitual XRing chat.</td></tr>
     <tr><td><code>xring-ai1.0:0.8b</code></td><td>XRing AI 1.0 0.8B · legacy</td><td>Previous model; may fall back to Workers AI (<code>xai_backend=workers-ai</code>) when upstream is unavailable.</td></tr>
-    <tr><td><code>xring-ai2.0:1b</code></td><td>Planned · not released</td><td>Intended Qwen3.5-2B base. No weights yet; requests return 400 <code>model_not_available</code>.</td></tr>
+    <tr><td><code>xring-ai2.0:1b</code></td><td>Planned · not released</td><td>Intended Qwen3.5-2B base. No weights yet; calls return 400 <code>model_not_available</code>.</td></tr>
   </table></div>
   <div class="callout warn"><strong>Beta quality:</strong> both released 2.0 models are 16-step CPU LoRA proofs of concept and are not converged; quality is unstable (complex SQL or Japanese can be wrong). Evaluate them before production use. Note that <code>0.5b</code> and <code>0.8b</code> are product tiers; both actually run Qwen3.5-0.8B (~752M parameters).</div>
   <ul>
@@ -406,6 +419,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
     <li>Set environment variables: <code>XAI_BASE=https://xai.caldson.us.ci</code> and <code>XAI_TOKEN=your API key</code>. API key calls are always billed as developer API usage.</li>
     <li>Send your first chat request:</li>
   </ol>
+  <p>Python dependencies: <code>pip install openai anthropic httpx</code> (chat, streaming, tools, and model listing use <code>openai</code>; Anthropic uses <code>anthropic</code>; management endpoints <code>/api/me/*</code> use <code>httpx</code>).</p>
   <div class="code-slot" data-code="quickstart"></div>
   <p>On success you receive an OpenAI-style <code>chat.completion</code>. <code>choices[0].message.content</code> is the answer; <code>xai_billing</code> describes the charge and <code>xai_backend</code> identifies the actual backend (<code>upstream</code> or <code>workers-ai</code>).</p>
   <pre><code>{
@@ -418,7 +432,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   "xai_backend": "upstream",
   "xai_tool_events": []
 }</code></pre>
-  <div class="callout"><strong>Free chat:</strong> The Vitual XRing chat page and XAI Desktop cloud requests use a <strong>VTX session token</strong> together with <code>X-XAI-Channel: chat</code> and are free during the promotion. API keys are always billed. For your own application, use an API key; <code>X-XAI-Channel: chat</code> is intended for first-party chat clients and must not be used to bypass billing.</div>
+  <div class="callout"><strong>Free chat:</strong> The Vitual XRing chat page and XAI Desktop cloud calls use a <strong>VTX session token</strong> together with <code>X-XAI-Channel: chat</code> and are free during the promotion. API keys are always billed. For your own application, use an API key; <code>X-XAI-Channel: chat</code> is intended for first-party chat clients and must not be used to bypass billing.</div>
 </section>
 
 <section class="doc-section" id="auth">
@@ -434,7 +448,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
     <li><strong>VTX session token:</strong> obtained after signing in to Vitual XRing / the XAI console. With <code>X-XAI-Channel: chat</code> it is free during the promotion; without it, or on Anthropic endpoints, it is billed as developer API usage.</li>
     <li><strong>API key:</strong> starts with <code>xai_</code> and is created in the console. API key calls are always billed and never qualify for free chat.</li>
   </ul>
-  <div class="callout warn"><strong>Security:</strong> never commit API keys or VTX tokens, and do not put an API key in browser code (CORS allows all origins). Use the first-party chat channel in browsers, or proxy requests through your own backend.</div>
+  <div class="callout warn"><strong>Security:</strong> never commit API keys or VTX tokens, and do not put an API key in browser code (CORS allows all origins). Use the first-party chat channel in browsers, or proxy calls through your own backend.</div>
   <p>Missing, invalid or expired tokens return HTTP 401.</p>
 </section>
 
@@ -551,7 +565,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 <section class="doc-section" id="anthropic">
   <h2>Anthropic Messages</h2>
   <div class="endpoint"><span class="method post">POST</span><code>/v1/messages</code></div>
-  <p>Anthropic-style requests and responses are supported for use with Anthropic SDKs. Send <code>anthropic-version</code> (recommended: <code>2023-06-01</code>) and authenticate with <code>x-api-key</code> or <code>Authorization: Bearer</code>. This endpoint is always billed as developer API usage, <strong>never free chat</strong>, and it does <strong>not</strong> support streaming (a <code>stream:true</code> request is returned as ordinary JSON).</p>
+  <p>Anthropic-style request and response formats are supported for use with Anthropic SDKs. Send <code>anthropic-version</code> (recommended: <code>2023-06-01</code>) and authenticate with <code>x-api-key</code> or <code>Authorization: Bearer</code>. This endpoint is always billed as developer API usage, <strong>never free chat</strong>, and it does <strong>not</strong> support streaming (a <code>stream:true</code> request is returned as ordinary JSON).</p>
   <div class="table-wrap"><table>
     <tr><th>Parameter</th><th>Description</th></tr>
     <tr><td><code>model</code></td><td>Available model ID or alias; defaults to <code>xring-ai2.0:0.5b</code>.</td></tr>
@@ -614,7 +628,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
   <h3>Why is chat free but API calls billed?</h3>
   <p>AI chat (Vitual XRing / XAI Desktop cloud) uses a VTX session token plus <code>X-XAI-Channel: chat</code> during the promotion. API key calls and ordinary <code>/v1</code> calls are developer API usage, charged per character. Anthropic endpoints are always billed.</p>
   <h3>When will 1b be available?</h3>
-  <p><code>xring-ai2.0:1b</code> requires the Qwen3.5-2B base and has not been trained or released, so it is not in <code>/v1/models</code> and requests return 400. Both current <code>0.5b</code> and <code>0.8b</code> run Qwen3.5-0.8B; they are not 1B-parameter models.</p>
+  <p><code>xring-ai2.0:1b</code> requires the Qwen3.5-2B base and has not been trained or released, so it is not in <code>/v1/models</code> and calls return 400. Both current <code>0.5b</code> and <code>0.8b</code> run Qwen3.5-0.8B; they are not 1B-parameter models.</p>
   <h3>Why does 2.0 sometimes return 502?</h3>
   <p>2.0 is served by local llama.cpp instances through a tunnel. If the host is off/asleep or the tunnel drops, the Worker returns 502 instead of disguising Workers AI as 2.0. Legacy 1.0 may fall back to Workers AI in the same situation (<code>xai_backend=workers-ai</code>).</p>
   <h3>Why does streaming arrive all at once?</h3>
@@ -632,19 +646,19 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
 
 <section class="doc-section" id="model-status">
   <h2>モデルの状態</h2>
-  <p>XRing AI 2.0 が現行リリースです。XRing AI 1.0 は out of date（旧版）で、legacy 互換としてのみ残しています。</p>
-  <div class="model-status" role="img" aria-label="XRing AI 2.0 (xring-ai2.0) release on; XRing AI 1.0 (xring-ai1.0) out of date">
-    <div class="ms-row">
-      <div class="ms-name">XRing AI 2.0 <span>(xring-ai2.0)</span></div>
-      <div class="ms-track"><div class="ms-fill"></div></div>
-      <div class="ms-status on">release on</div>
-    </div>
-    <div class="ms-row">
-      <div class="ms-name">XRing AI 1.0 <span>(xring-ai1.0)</span></div>
-      <div class="ms-track"><div class="ms-fill old"></div></div>
-      <div class="ms-status old">out of date</div>
-    </div>
-    <div class="ms-note">棒グラフはイメージです：2.0 が現行（0.5b / 0.8b 公開済み、1b は計画中）、1.0 は out of date の legacy で順次廃止予定です。</div>
+  <p>XRing AI 2.0 が現行リリースです。XRing AI 1.0 は out of date（旧版）で、legacy 互換としてのみ残しています。以下の表は各世代のライフサイクル段階を日付別に示します（ロードマップ）。</p>
+  <div class="lifecycle-wrap" role="region" aria-label="XRing AI モデルライフサイクル">
+    <div class="lc-legend" aria-label="凡例"><span class="lc-legend-item release">🟩Release On</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item developing">🟦Developing</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item outdated">🟨Out of date</span> <span class="lc-sep" aria-hidden="true">|</span> <span class="lc-legend-item eol">🟧End of life</span></div>
+    <div class="table-wrap lc-table-wrap"><table class="lifecycle-table">
+      <thead><tr><th scope="col">モデル</th><th scope="col">2026/12/20</th><th scope="col">2026/12/21</th><th scope="col">2026/12/22</th><th scope="col">2026/12/23</th><th scope="col">2026/12/24</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">XRing AI 2.1</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell developing">developing</td></tr>
+        <tr><th scope="row">XRing AI 2.0</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell release">release on</td><td class="lc-empty"></td></tr>
+        <tr><th scope="row">XRing AI 1.0</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell outdated">out of date</td><td class="lc-empty"></td><td class="lc-empty"></td></tr>
+        <tr><th scope="row">XRing AI (legacy)</th><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-empty"></td><td class="lc-cell eol">end of life</td></tr>
+      </tbody>
+    </table></div>
+    <p class="lc-note">注記：2.1 と legacy の行はロードマップ／ライフサイクルのみの表示です。XRing AI 2.1 は開発中（developing）で未リリースのため <code>/v1/models</code> には含まれません。legacy は旧互換ラインの end of life 段階を示します。現在のモデル一覧は <code>GET /v1/models</code> が正です（2.0 の <code>0.5b</code> / <code>0.8b</code> は公開済み、<code>1b</code> は計画中）。</p>
   </div>
 </section>
 
@@ -676,6 +690,7 @@ th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px sol
     <li>環境変数を設定します：<code>XAI_BASE=https://xai.caldson.us.ci</code>、<code>XAI_TOKEN=API キー</code>。API キーでの呼び出しは常に開発 API として課金されます。</li>
     <li>最初のチャットリクエストを送信します：</li>
   </ol>
+  <p>Python の依存関係：<code>pip install openai anthropic httpx</code>（チャット・ストリーミング・ツール・モデル一覧は <code>openai</code>、Anthropic は <code>anthropic</code>、管理エンドポイント <code>/api/me/*</code> は <code>httpx</code> を使用）。</p>
   <div class="code-slot" data-code="quickstart"></div>
   <p>成功すると OpenAI 形式の <code>chat.completion</code> が返ります。<code>choices[0].message.content</code> が回答、<code>xai_billing</code> が課金情報、<code>xai_backend</code> が実際のバックエンド（<code>upstream</code> または <code>workers-ai</code>）を示します。</p>
   <pre><code>{
@@ -903,22 +918,21 @@ curl "$XAI_BASE/v1/chat/completions" \\
   -H "Authorization: Bearer $XAI_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"model":"xring-ai2.0:0.5b","messages":[{"role":"user","content":"用一句话介绍你自己"}],"max_tokens":128}'`,
-python: `import os, requests
+python: `# pip install openai
+import os
+from openai import OpenAI
 
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-r = requests.post(
-    base + "/v1/chat/completions",
-    headers={"Authorization": "Bearer " + token},
-    json={"model": "xring-ai2.0:0.5b",
-          "messages": [{"role": "user", "content": "用一句话介绍你自己"}],
-          "max_tokens": 128},
-    timeout=180,
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
 )
-r.raise_for_status()
-data = r.json()
-print(data["choices"][0]["message"]["content"])
-print(data["xai_billing"])`,
+resp = client.chat.completions.create(
+    model="xring-ai2.0:0.5b",
+    messages=[{"role": "user", "content": "用一句话介绍你自己"}],
+    max_tokens=128,
+)
+print(resp.choices[0].message.content)
+print(resp.model_dump().get("xai_billing"))`,
 node: `// Node.js 18+；保存为 chat.mjs 后运行：node chat.mjs
 const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
 const token = process.env.XAI_TOKEN;
@@ -937,12 +951,16 @@ console.log(data.xai_billing);`
 },
 models: {
 curl: `curl "$XAI_BASE/v1/models" -H "Authorization: Bearer $XAI_TOKEN"`,
-python: `import os, requests
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-r = requests.get(base + "/v1/models", headers={"Authorization": "Bearer " + token}, timeout=30)
-r.raise_for_status()
-print([m["id"] for m in r.json()["data"]])`,
+python: `# pip install openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
+)
+models = client.models.list()
+print([m.id for m in models.data])`,
 node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
 const token = process.env.XAI_TOKEN;
 const res = await fetch(base + "/v1/models", { headers: { "Authorization": "Bearer " + token } });
@@ -955,29 +973,30 @@ curl -N "$XAI_BASE/v1/chat/completions" \\
   -H "Authorization: Bearer $XAI_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"model":"xring-ai2.0:0.5b","messages":[{"role":"user","content":"数到 5"}],"stream":true,"max_tokens":64}'`,
-python: `import os, json, requests
+python: `# pip install openai
+import os
+from openai import OpenAI
 
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-with requests.post(
-    base + "/v1/chat/completions",
-    headers={"Authorization": "Bearer " + token},
-    json={"model": "xring-ai2.0:0.5b",
-          "messages": [{"role": "user", "content": "数到 5"}],
-          "stream": True, "max_tokens": 64},
-    stream=True, timeout=180,
-) as r:
-    r.raise_for_status()
-    for line in r.iter_lines(decode_unicode=True):
-        if not line or not line.startswith("data: "):
-            continue
-        payload = line[6:]
-        if payload == "[DONE]":
-            break
-        chunk = json.loads(payload)
-        if chunk.get("object") == "chat.completion.chunk":
-            print(chunk["choices"][0]["delta"].get("content", ""), end="", flush=True)
-    print()`,
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
+)
+stream = client.chat.completions.create(
+    model="xring-ai2.0:0.5b",
+    messages=[{"role": "user", "content": "数到 5"}],
+    max_tokens=64,
+    stream=True,
+)
+for chunk in stream:
+    # 末尾的 xai.billing 是 XAI 扩展事件，SDK 会作为 object=xai.billing 的 chunk 返回
+    if getattr(chunk, "object", None) == "xai.billing":
+        print()
+        print("[xai_billing]", chunk.model_dump().get("xai_billing"))
+        continue
+    choices = getattr(chunk, "choices", None) or []
+    if choices and choices[0].delta.content:
+        print(choices[0].delta.content, end="", flush=True)
+print()`,
 node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
 const token = process.env.XAI_TOKEN;
 const res = await fetch(base + "/v1/chat/completions", {
@@ -1013,20 +1032,21 @@ curl: `curl "$XAI_BASE/v1/chat/completions" \\
   -H "Authorization: Bearer $XAI_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"model":"xring-ai2.0:0.8b","messages":[{"role":"user","content":"搜索 Python 官网并告诉我标题"}],"max_tokens":256}'`,
-python: `import os, requests
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-r = requests.post(
-    base + "/v1/chat/completions",
-    headers={"Authorization": "Bearer " + token},
-    json={"model": "xring-ai2.0:0.8b",
-          "messages": [{"role": "user", "content": "搜索 Python 官网并告诉我标题"}],
-          "max_tokens": 256},
-    timeout=180)
-r.raise_for_status()
-data = r.json()
-print(data["choices"][0]["message"]["content"])
-print(data.get("xai_tool_events"))`,
+python: `# pip install openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
+)
+resp = client.chat.completions.create(
+    model="xring-ai2.0:0.8b",
+    messages=[{"role": "user", "content": "搜索 Python 官网并告诉我标题"}],
+    max_tokens=256,
+)
+print(resp.choices[0].message.content)
+print(resp.model_dump().get("xai_tool_events"))`,
 node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
 const token = process.env.XAI_TOKEN;
 const res = await fetch(base + "/v1/chat/completions", {
@@ -1044,19 +1064,21 @@ curl: `curl "$XAI_BASE/v1/messages" \\
   -H "anthropic-version: 2023-06-01" \\
   -H "Content-Type: application/json" \\
   -d '{"model":"xring-ai2.0:0.5b","max_tokens":128,"messages":[{"role":"user","content":"用一句话介绍你自己"}]}'`,
-python: `import os, requests
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-r = requests.post(
-    base + "/v1/messages",
-    headers={"x-api-key": token, "anthropic-version": "2023-06-01"},
-    json={"model": "xring-ai2.0:0.5b", "max_tokens": 128,
-          "messages": [{"role": "user", "content": "用一句话介绍你自己"}]},
-    timeout=180)
-r.raise_for_status()
-data = r.json()
-print("".join(block.get("text", "") for block in data["content"]))
-print(data["xai_billing"])`,
+python: `# pip install anthropic
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci",
+)
+msg = client.messages.create(
+    model="xring-ai2.0:0.5b",
+    max_tokens=128,
+    messages=[{"role": "user", "content": "用一句话介绍你自己"}],
+)
+print("".join(getattr(block, "text", "") for block in msg.content))
+print(msg.model_dump().get("xai_billing"))`,
 node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
 const token = process.env.XAI_TOKEN;
 const res = await fetch(base + "/v1/messages", {
@@ -1070,11 +1092,19 @@ console.log(data.xai_billing);`
 },
 usage: {
 curl: `curl "$XAI_BASE/api/me/usage?range=30d" -H "Authorization: Bearer $XAI_TOKEN"`,
-python: `import os, requests
+python: `# 管理接口用 httpx；对话示例使用 openai / anthropic
+# pip install httpx
+import os
+import httpx
+
 base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
 token = os.environ["XAI_TOKEN"]
-r = requests.get(base + "/api/me/usage", params={"range": "30d"},
-                 headers={"Authorization": "Bearer " + token}, timeout=30)
+r = httpx.get(
+    base + "/api/me/usage",
+    params={"range": "30d"},
+    headers={"Authorization": "Bearer " + token},
+    timeout=30,
+)
 r.raise_for_status()
 data = r.json()
 print(data["summary"])
@@ -1093,13 +1123,21 @@ curl "$XAI_BASE/api/me/budget" -H "Authorization: Bearer $XAI_TOKEN"
 curl -X POST "$XAI_BASE/api/me/budget" \\
   -H "Authorization: Bearer $XAI_TOKEN" -H "Content-Type: application/json" \\
   -d '{"daily":5,"weekly":20,"monthly":50}'`,
-python: `import os, requests
+python: `# 管理接口用 httpx；对话示例使用 openai / anthropic
+# pip install httpx
+import os
+import httpx
+
 base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
 token = os.environ["XAI_TOKEN"]
 h = {"Authorization": "Bearer " + token}
-print(requests.get(base + "/api/me/budget", headers=h, timeout=30).json())
-r = requests.post(base + "/api/me/budget", headers=h,
-                  json={"daily": 5, "weekly": 20, "monthly": 50}, timeout=30)
+print(httpx.get(base + "/api/me/budget", headers=h, timeout=30).json())
+r = httpx.post(
+    base + "/api/me/budget",
+    headers=h,
+    json={"daily": 5, "weekly": 20, "monthly": 50},
+    timeout=30,
+)
 r.raise_for_status()
 print(r.json())`,
 node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
@@ -1119,16 +1157,27 @@ curl -X POST "$XAI_BASE/api/me/apikeys" -H "Authorization: Bearer $XAI_TOKEN" \\
 curl "$XAI_BASE/api/me/apikeys" -H "Authorization: Bearer $XAI_TOKEN"
 # 硬删除
 curl -X DELETE "$XAI_BASE/api/me/apikeys/<id>" -H "Authorization: Bearer $XAI_TOKEN"`,
-python: `import os, requests
+python: `# 管理接口用 httpx；对话示例使用 openai / anthropic
+# pip install httpx
+import os
+import httpx
+
 base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
 token = os.environ["XAI_TOKEN"]
 h = {"Authorization": "Bearer " + token}
-created = requests.post(base + "/api/me/apikeys", headers=h, json={"name": "my-app"}, timeout=30).json()
+created = httpx.post(
+    base + "/api/me/apikeys",
+    headers=h,
+    json={"name": "my-app"},
+    timeout=30,
+).json()
 print(created)
-print(requests.get(base + "/api/me/apikeys", headers=h, timeout=30).json())
-key_id = created.get("id") or created.get("key", {}).get("id")
+print(httpx.get(base + "/api/me/apikeys", headers=h, timeout=30).json())
+key_id = created.get("id")
+if not key_id and isinstance(created.get("key"), dict):
+    key_id = created["key"].get("id")
 if key_id:
-    print(requests.delete(base + "/api/me/apikeys/" + key_id, headers=h, timeout=30).json())`,
+    print(httpx.delete(base + "/api/me/apikeys/" + str(key_id), headers=h, timeout=30).json())`,
 node: `const base = process.env.XAI_BASE || "https://xai.caldson.us.ci";
 const token = process.env.XAI_TOKEN;
 const h = { "Authorization": "Bearer " + token, "Content-Type": "application/json" };

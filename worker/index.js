@@ -667,10 +667,177 @@ async function handleAnthropic(request, env) {
   });
 }
 
+/* ---------------------------------------------------------------------------
+ * Chat-data improvement upload: POST /api/improve/chat
+ * Public (no login), best-effort opt-in upload from first-party clients
+ * (Vitual XRing / XSchoolWork / XAI Desktop). Stored in the XAI_USAGE KV
+ * namespace under improve:<ts>:<uuid> with a 90-day TTL. The endpoint only
+ * accepts user/assistant text; system messages, tokens and extra fields are
+ * not accepted/stored.
+ * ------------------------------------------------------------------------- */
+const IMPROVE_SOURCES = new Set(["vitual", "xschoolwork", "xai-desktop", "qq-bot"]);
+const IMPROVE_MAX_BODY_BYTES = 100 * 1024;
+const IMPROVE_MAX_MESSAGES = 20;
+const IMPROVE_MAX_CONTENT_CHARS = 4000;
+const IMPROVE_MAX_TOTAL_CHARS = 32000;
+const IMPROVE_MAX_INSTALL_ID = 64;
+const IMPROVE_MAX_APP_VERSION = 32;
+const IMPROVE_MAX_MODEL = 64;
+const IMPROVE_TTL_SECONDS = 90 * 24 * 60 * 60;
+const IMPROVE_RATE_LIMIT = 20;
+const IMPROVE_RATE_WINDOW_MS = 60 * 1000;
+const IMPROVE_RATE_MAX_BUCKETS = 5000;
+const improveRateBuckets = new Map(); // cf-connecting-ip -> { count, resetAt }
+const IMPROVE_TEXT_DECODER = new TextDecoder();
+
+function improveError(message, type = "bad_request", status = 400, extraHeaders = {}) {
+  return new Response(JSON.stringify({ error: { message, type } }), {
+    status,
+    headers: { ...JSON_HEADERS, ...extraHeaders }
+  });
+}
+
+/* Fixed 60-second window, ~20 requests per IP; best-effort and per isolate.
+ * Lazy cleanup: expired buckets are dropped once the map exceeds the cap, then
+ * the oldest entries are evicted so a distributed flood cannot grow memory
+ * without bound. */
+function improveRateLimited(ip, now = Date.now()) {
+  if (improveRateBuckets.size > IMPROVE_RATE_MAX_BUCKETS) {
+    for (const [key, bucket] of improveRateBuckets) {
+      if (!bucket || bucket.resetAt <= now) improveRateBuckets.delete(key);
+    }
+    for (const key of improveRateBuckets.keys()) {
+      if (improveRateBuckets.size <= IMPROVE_RATE_MAX_BUCKETS) break;
+      improveRateBuckets.delete(key);
+    }
+  }
+  const key = String(ip || "unknown");
+  const bucket = improveRateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    improveRateBuckets.set(key, { count: 1, resetAt: now + IMPROVE_RATE_WINDOW_MS });
+    return null;
+  }
+  bucket.count += 1;
+  if (bucket.count > IMPROVE_RATE_LIMIT) return Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  return null;
+}
+
+/* Read the request body with a hard 100KB cap (bytes). Content-Length is a
+ * fast path; the streaming count also covers chunked bodies and spoofed
+ * headers. */
+async function readImproveBody(request) {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > IMPROVE_MAX_BODY_BYTES) return { tooLarge: true };
+  if (!request.body) return { text: "" };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > IMPROVE_MAX_BODY_BYTES) {
+        try { await reader.cancel(); } catch (error) {}
+        return { tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch (error) {}
+  }
+  if (!total) return { text: "" };
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return { text: IMPROVE_TEXT_DECODER.decode(bytes) };
+}
+
+function improveOptionalString(value, max, label) {
+  if (value === undefined || value === null) return { value: "" };
+  if (typeof value !== "string") return { error: `${label} 必须是字符串` };
+  const trimmed = value.trim();
+  if (trimmed.length > max) return { error: `${label} 不能超过 ${max} 字符` };
+  return { value: trimmed };
+}
+
+async function handleImproveChat(request, env) {
+  if (!env.XAI_USAGE) return improveError("改进数据存储暂不可用", "service_unavailable", 503);
+
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const retryAfter = improveRateLimited(ip, Date.now());
+  if (retryAfter != null) {
+    return improveError("上传过于频繁，请稍后再试", "rate_limited", 429, { "retry-after": String(retryAfter) });
+  }
+
+  let raw;
+  try { raw = await readImproveBody(request); } catch (error) { return improveError("读取请求体失败", "bad_request", 400); }
+  if (raw.tooLarge) return improveError("请求体不能超过 100KB", "payload_too_large", 413);
+  if (!raw.text) return improveError("请求体必须是 JSON 对象", "bad_request", 400);
+
+  let body;
+  try { body = JSON.parse(raw.text); } catch (error) { return improveError("请求体不是合法 JSON", "bad_request", 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return improveError("请求体必须是 JSON 对象", "bad_request", 400);
+
+  if (body.consent !== true) return improveError("需要明确同意上传（consent: true）", "bad_request", 400);
+  if (typeof body.source !== "string" || !IMPROVE_SOURCES.has(body.source)) {
+    return improveError("source 必须是 vitual、xschoolwork、xai-desktop 或 qq-bot", "bad_request", 400);
+  }
+  if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > IMPROVE_MAX_MESSAGES) {
+    return improveError(`messages 必须是 1–${IMPROVE_MAX_MESSAGES} 条的数组`, "bad_request", 400);
+  }
+
+  const messages = [];
+  let totalChars = 0;
+  for (let index = 0; index < body.messages.length; index += 1) {
+    const item = body.messages[index];
+    if (!item || typeof item !== "object" || Array.isArray(item)) return improveError(`messages[${index}] 格式错误`, "bad_request", 400);
+    if (item.role !== "user" && item.role !== "assistant") {
+      return improveError("messages 仅支持 user / assistant 角色（不接受 system）", "bad_request", 400);
+    }
+    if (typeof item.content !== "string" || item.content.length < 1 || item.content.length > IMPROVE_MAX_CONTENT_CHARS) {
+      return improveError(`messages[${index}].content 必须是 1–${IMPROVE_MAX_CONTENT_CHARS} 字符的字符串`, "bad_request", 400);
+    }
+    totalChars += item.content.length;
+    if (totalChars > IMPROVE_MAX_TOTAL_CHARS) {
+      return improveError(`messages 总字符数不能超过 ${IMPROVE_MAX_TOTAL_CHARS}`, "bad_request", 400);
+    }
+    messages.push({ role: item.role, content: item.content });
+  }
+
+  const model = improveOptionalString(body.model, IMPROVE_MAX_MODEL, "model");
+  if (model.error) return improveError(model.error, "bad_request", 400);
+  const installId = improveOptionalString(body.installId, IMPROVE_MAX_INSTALL_ID, "installId");
+  if (installId.error) return improveError(installId.error, "bad_request", 400);
+  const appVersion = improveOptionalString(body.appVersion, IMPROVE_MAX_APP_VERSION, "appVersion");
+  if (appVersion.error) return improveError(appVersion.error, "bad_request", 400);
+
+  const now = Date.now();
+  const id = crypto.randomUUID();
+  const record = {
+    id,
+    source: body.source,
+    model: model.value,
+    messages,
+    installId: installId.value,
+    appVersion: appVersion.value,
+    receivedAt: now
+  };
+  try {
+    await env.XAI_USAGE.put(`improve:${now}:${id}`, JSON.stringify(record), { expirationTtl: IMPROVE_TTL_SECONDS });
+  } catch (error) {
+    console.error("XAI improve upload failed: " + String((error && error.message) || error).slice(0, 300));
+    return improveError("保存失败，请稍后再试", "service_unavailable", 503);
+  }
+  return json({ ok: true, id });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-api-key, anthropic-version, x-xai-token, x-xai-channel", "access-control-allow-methods": "GET, POST, DELETE, OPTIONS" } });
+    if (url.pathname === "/api/improve/chat" && request.method === "POST") return await handleImproveChat(request, env);
     if (url.pathname === "/index.html" || url.pathname === "/") return new Response(dashboardHtml, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/install.ps1") return new Response(installPs, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" } });
     if (url.pathname === "/health") return json({ name: "XAI", version: XAI_VERSION, model: DEFAULT_MODEL_ID, family: "XRing AI 2.0", models: MODEL_IDS, ok: true, backend: env.UPSTREAM_BASE_URL ? "upstream" : "workers-ai" });

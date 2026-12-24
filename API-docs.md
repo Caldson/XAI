@@ -26,15 +26,21 @@ XRing AI 2.0（Beta）与 legacy 1.0 的云端 API。兼容 OpenAI Chat Completi
 
 ## 版本状态
 
-```text
-XRing AI 2.0 (xring-ai2.0)  ████████████████████  release on
-XRing AI 1.0 (xring-ai1.0)  ██████████░░░░░░░░░░  out of date
-```
+**图例：** 🟩Release On | 🟦Developing | 🟨Out of date | 🟧End of life
 
-- **XRing AI 2.0 (xring-ai2.0) — release on**：当前发布版本，`0.5b` / `0.8b` 可用；`1b` 仍在规划中（尚未训练/发布）。
-- **XRing AI 1.0 (xring-ai1.0) — out of date**：已过时，仅作为 legacy 兼容保留，后续将逐步退出。
+| 模型 | 2026/12/20 | 2026/12/21 | 2026/12/22 | 2026/12/23 | 2026/12/24 |
+| --- | --- | --- | --- | --- | --- |
+| XRing AI 2.1 |  |  |  |  | 🟦 developing |
+| XRing AI 2.0 |  |  |  | 🟩 release on |  |
+| XRing AI 1.0 |  |  | 🟨 out of date |  |  |
+| XRing AI (legacy) |  |  |  |  | 🟧 end of life |
 
-交互版文档顶部有对应的条形统计图（中文 / English / 日本語）。
+- **XRing AI 2.1 — developing**：仍在开发中，尚未发布，不在 `/v1/models` 中。
+- **XRing AI 2.0 — release on**：当前发布版本，`0.5b` / `0.8b` 可用；`1b` 仍在规划中（尚未训练/发布）。
+- **XRing AI 1.0 — out of date**：已过时，仅作为 legacy 兼容保留，后续将逐步退出。
+- **XRing AI (legacy) — end of life**：旧版兼容线进入 end of life 阶段（路线图示意）。
+
+> 2.1 与 legacy 行仅为路线图/生命周期示意，不代表已发布的模型 ID；当前可用模型以 `GET /v1/models` 为准。交互版文档顶部有对应的生命周期表格（中文 / English / 日本語）。
 
 ## 概述
 
@@ -63,6 +69,8 @@ XAI 是 XRing 的云端模型服务。当前模型目录（以 `GET /v1/models` 
 2. 设置环境变量：`XAI_BASE=https://xai.caldson.us.ci`，`XAI_TOKEN=<API Key>`。
 3. 调用：
 
+Python 依赖：`pip install openai anthropic httpx`（对话/流式/工具/模型列表用 `openai`，Anthropic 用 `anthropic`，管理接口 `/api/me/*` 用 `httpx`）。
+
 ```bash
 curl "$XAI_BASE/v1/chat/completions" \
   -H "Authorization: Bearer $XAI_TOKEN" \
@@ -70,25 +78,24 @@ curl "$XAI_BASE/v1/chat/completions" \
   -d '{"model":"xring-ai2.0:0.5b","messages":[{"role":"user","content":"用一句话介绍你自己"}],"max_tokens":128}'
 ```
 
-Python：
+Python（`openai` SDK）：
 
 ```python
-import os, requests
+# pip install openai
+import os
+from openai import OpenAI
 
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-r = requests.post(
-    base + "/v1/chat/completions",
-    headers={"Authorization": "Bearer " + token},
-    json={"model": "xring-ai2.0:0.5b",
-          "messages": [{"role": "user", "content": "用一句话介绍你自己"}],
-          "max_tokens": 128},
-    timeout=180,
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
 )
-r.raise_for_status()
-data = r.json()
-print(data["choices"][0]["message"]["content"])
-print(data["xai_billing"])
+resp = client.chat.completions.create(
+    model="xring-ai2.0:0.5b",
+    messages=[{"role": "user", "content": "用一句话介绍你自己"}],
+    max_tokens=128,
+)
+print(resp.choices[0].message.content)
+print(resp.model_dump().get("xai_billing"))
 ```
 
 Node.js（18+，保存为 `.mjs`）：
@@ -135,6 +142,21 @@ console.log(data.xai_billing);
 
 ```bash
 curl "$XAI_BASE/v1/models" -H "Authorization: Bearer $XAI_TOKEN"
+```
+
+Python（`openai` SDK）：
+
+```python
+# pip install openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
+)
+models = client.models.list()
+print([m.id for m in models.data])
 ```
 
 ```json
@@ -261,32 +283,33 @@ curl -N "$XAI_BASE/v1/chat/completions" \
   -d '{"model":"xring-ai2.0:0.5b","messages":[{"role":"user","content":"数到 5"}],"stream":true,"max_tokens":64}'
 ```
 
-Python 流式读取：
+Python 流式读取（`openai` SDK）：
 
 ```python
-import os, json, requests
+# pip install openai
+import os
+from openai import OpenAI
 
-base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
-token = os.environ["XAI_TOKEN"]
-with requests.post(
-    base + "/v1/chat/completions",
-    headers={"Authorization": "Bearer " + token},
-    json={"model": "xring-ai2.0:0.5b",
-          "messages": [{"role": "user", "content": "数到 5"}],
-          "stream": True, "max_tokens": 64},
-    stream=True, timeout=180,
-) as r:
-    r.raise_for_status()
-    for line in r.iter_lines(decode_unicode=True):
-        if not line or not line.startswith("data: "):
-            continue
-        payload = line[6:]
-        if payload == "[DONE]":
-            break
-        chunk = json.loads(payload)
-        if chunk.get("object") == "chat.completion.chunk":
-            print(chunk["choices"][0]["delta"].get("content", ""), end="", flush=True)
-    print()
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
+)
+stream = client.chat.completions.create(
+    model="xring-ai2.0:0.5b",
+    messages=[{"role": "user", "content": "数到 5"}],
+    max_tokens=64,
+    stream=True,
+)
+for chunk in stream:
+    # 末尾的 xai.billing 是 XAI 扩展事件，SDK 会作为 object=xai.billing 的 chunk 返回
+    if getattr(chunk, "object", None) == "xai.billing":
+        print()
+        print("[xai_billing]", chunk.model_dump().get("xai_billing"))
+        continue
+    choices = getattr(chunk, "choices", None) or []
+    if choices and choices[0].delta.content:
+        print(choices[0].delta.content, end="", flush=True)
+print()
 ```
 
 Node.js 的完整 SSE 解析示例见交互版文档（`/api-docs/` 的流式输出章节）。
@@ -305,6 +328,26 @@ curl "$XAI_BASE/v1/chat/completions" \
   -H "Authorization: Bearer $XAI_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"model":"xring-ai2.0:0.8b","messages":[{"role":"user","content":"搜索 Python 官网并告诉我标题"}],"max_tokens":256}'
+```
+
+Python（`openai` SDK；服务端会自动注入内置 web 工具）：
+
+```python
+# pip install openai
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci/v1",
+)
+resp = client.chat.completions.create(
+    model="xring-ai2.0:0.8b",
+    messages=[{"role": "user", "content": "搜索 Python 官网并告诉我标题"}],
+    max_tokens=256,
+)
+print(resp.choices[0].message.content)
+print(resp.model_dump().get("xai_tool_events"))
 ```
 
 > **自定义工具**：当前服务端工具执行器只识别内置 `web-search` / `web-fetch`；其他工具名得到 `unknown tool` 结果，不会执行自定义业务逻辑。自定义函数调用请在应用/代理层实现。2.0 Beta 对工具调用的稳定性有限，不能保证每次都会调用。
@@ -334,6 +377,26 @@ curl "$XAI_BASE/v1/messages" \
   -d '{"model":"xring-ai2.0:0.5b","max_tokens":128,"messages":[{"role":"user","content":"用一句话介绍你自己"}]}'
 ```
 
+Python（`anthropic` SDK；SDK 会自动发送 `anthropic-version` 头并使用 `/v1/messages`）：
+
+```python
+# pip install anthropic
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    api_key=os.environ["XAI_TOKEN"],
+    base_url="https://xai.caldson.us.ci",
+)
+msg = client.messages.create(
+    model="xring-ai2.0:0.5b",
+    max_tokens=128,
+    messages=[{"role": "user", "content": "用一句话介绍你自己"}],
+)
+print("".join(getattr(block, "text", "") for block in msg.content))
+print(msg.model_dump().get("xai_billing"))
+```
+
 ## 用量查询
 
 `GET /api/me/usage`，需要 VTX 会话 Token 或 API Key。
@@ -348,6 +411,28 @@ curl "$XAI_BASE/v1/messages" \
 curl "$XAI_BASE/api/me/usage?range=30d" -H "Authorization: Bearer $XAI_TOKEN"
 ```
 
+Python（管理接口用 `httpx`；对话示例使用 `openai` / `anthropic`）：
+
+```python
+# 管理接口用 httpx；对话示例使用 openai / anthropic
+# pip install httpx
+import os
+import httpx
+
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+r = httpx.get(
+    base + "/api/me/usage",
+    params={"range": "30d"},
+    headers={"Authorization": "Bearer " + token},
+    timeout=30,
+)
+r.raise_for_status()
+data = r.json()
+print(data["summary"])
+print(len(data["records"]), "paid records")
+```
+
 ## 预算
 
 `GET /api/me/budget` 读取；`POST /api/me/budget` 设置每日/每周/每月预算（单位 VTX，`0` 表示不限制）。
@@ -357,6 +442,28 @@ curl "$XAI_BASE/api/me/budget" -H "Authorization: Bearer $XAI_TOKEN"
 curl -X POST "$XAI_BASE/api/me/budget" \
   -H "Authorization: Bearer $XAI_TOKEN" -H "Content-Type: application/json" \
   -d '{"daily":5,"weekly":20,"monthly":50}'
+```
+
+Python（管理接口用 `httpx`；对话示例使用 `openai` / `anthropic`）：
+
+```python
+# 管理接口用 httpx；对话示例使用 openai / anthropic
+# pip install httpx
+import os
+import httpx
+
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+h = {"Authorization": "Bearer " + token}
+print(httpx.get(base + "/api/me/budget", headers=h, timeout=30).json())
+r = httpx.post(
+    base + "/api/me/budget",
+    headers=h,
+    json={"daily": 5, "weekly": 20, "monthly": 50},
+    timeout=30,
+)
+r.raise_for_status()
+print(r.json())
 ```
 
 返回 `{"ok":true,"budget":{"daily":5,"weekly":20,"monthly":50}}`。预算只限制付费调用；超限返回 HTTP 402 `budget_exceeded`（Anthropic 为 `rate_limit_error`）。免费聊天不受预算影响。
@@ -376,6 +483,32 @@ curl -X POST "$XAI_BASE/api/me/apikeys" -H "Authorization: Bearer $XAI_TOKEN" \
   -H "Content-Type: application/json" -d '{"name":"my-app"}'
 curl "$XAI_BASE/api/me/apikeys" -H "Authorization: Bearer $XAI_TOKEN"
 curl -X DELETE "$XAI_BASE/api/me/apikeys/<id>" -H "Authorization: Bearer $XAI_TOKEN"
+```
+
+Python（管理接口用 `httpx`；对话示例使用 `openai` / `anthropic`）：
+
+```python
+# 管理接口用 httpx；对话示例使用 openai / anthropic
+# pip install httpx
+import os
+import httpx
+
+base = os.environ.get("XAI_BASE", "https://xai.caldson.us.ci")
+token = os.environ["XAI_TOKEN"]
+h = {"Authorization": "Bearer " + token}
+created = httpx.post(
+    base + "/api/me/apikeys",
+    headers=h,
+    json={"name": "my-app"},
+    timeout=30,
+).json()
+print(created)
+print(httpx.get(base + "/api/me/apikeys", headers=h, timeout=30).json())
+key_id = created.get("id")
+if not key_id and isinstance(created.get("key"), dict):
+    key_id = created["key"].get("id")
+if key_id:
+    print(httpx.delete(base + "/api/me/apikeys/" + str(key_id), headers=h, timeout=30).json())
 ```
 
 ## 错误码

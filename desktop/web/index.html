@@ -45,6 +45,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
 .field label.choice{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500;color:var(--text);font-size:12.5px;margin:0;white-space:nowrap}
 .field label.choice input{width:auto;min-width:0;margin:0;padding:0;accent-color:var(--accent)}
 .choice-row .choice-note{font-size:11px;color:var(--muted);margin-left:2px}
+.field label.improve-box{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border:1px solid #dbe6ff;background:#f7f9ff;border-radius:11px;cursor:pointer;margin:0;color:var(--text);font-size:12px}
+.field label.improve-box input{width:auto;min-width:0;margin:2px 0 0;padding:0;accent-color:var(--accent);flex:0 0 auto}
+.improve-title{display:block;font-size:12.5px;font-weight:650;line-height:1.5;color:var(--text)}
+.improve-desc{display:block;font-size:11px;color:var(--muted);line-height:1.6;margin-top:3px}
 #exportInfo{margin-top:10px}
 [data-close]{cursor:pointer}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:80}#toast.on{opacity:1}
@@ -179,6 +183,15 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
   <div class="field"><label>外部模型 API Key</label><input id="extKey" type="password" placeholder="sk-..."></div>
   <div class="field"><label>外部模型名称</label><input id="extModel" placeholder="deepseek-chat"></div>
   <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--text)"><input id="showThinking" type="checkbox" style="width:auto;margin:0"> 显示思考过程</label><div class="fine">支持思考的提供方（外部 / Ollama）会实时显示；本地 0.8B 会先生成一段简短思考再回答（关闭可更快）。</div></div>
+  <div class="field">
+    <label class="improve-box" for="improveChat">
+      <input id="improveChat" type="checkbox" checked aria-label="允许上传聊天数据以改进XAI" aria-describedby="improveChatDesc">
+      <span>
+        <span class="improve-title">允许上传聊天数据以改进XAI</span>
+        <span class="improve-desc" id="improveChatDesc">默认开启；关闭后不会上传。仅上传用于改进 XRing AI 的用户/助手对话内容，不包含账号密码、Token、本地文件/工具日志。</span>
+      </span>
+    </label>
+  </div>
   <div class="field"><label>本地服务状态</label><div class="fine" id="engineStatus">检测中…</div></div>
   <div class="actions"><button class="btn" data-close="settingsModal">取消</button><button class="btn primary" id="saveSettings">保存</button></div>
 </div></div>
@@ -238,11 +251,18 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
 <script>
 const $ = (id) => document.getElementById(id);
 const MODE_LABELS = { "read-only": "只读", "sandbox-workspace-access": "安全读写（命令需确认）", "workspace-access": "读写（默认）", "sandbox-full-access": "安全完全（命令需确认）", "full-access": "完全" };
-const LS = { convs: "xai_desktop_convs", token: "xai_desktop_token", mode: "xai_desktop_mode", provider: "xai_desktop_provider", ext: "xai_desktop_ext", activeWs: "xai_desktop_active_ws", collapsed: "xai_desktop_ws_collapsed", think: "xai_desktop_think" };
+const LS = { convs: "xai_desktop_convs", token: "xai_desktop_token", mode: "xai_desktop_mode", provider: "xai_desktop_provider", ext: "xai_desktop_ext", activeWs: "xai_desktop_active_ws", collapsed: "xai_desktop_ws_collapsed", think: "xai_desktop_think", improve: "xaiImproveChat", installId: "xai_desktop_improve_install_id" };
+const APP_VERSION = "0.8.0";
+const IMPROVE_CHAT_URL = "https://xai.caldson.us.ci/api/improve/chat";
+const IMPROVE_MODELS = { local: "xring-ai1.0:0.8b", ollama: "xring-ai1.0:0.8b", cloud: "xring-ai2.0:0.5b" };
+const IMPROVE_MAX_MESSAGES = 20, IMPROVE_MAX_CHARS = 4000, IMPROVE_MAX_TOTAL = 32000;
 let token = localStorage.getItem(LS.token) || "";
 let mode = localStorage.getItem(LS.mode) || "workspace-access";
 let provider = localStorage.getItem(LS.provider) || (token ? "cloud" : "local");
 let showThinking = localStorage.getItem(LS.think) !== "0";
+let improveChat = (() => { try { const value = localStorage.getItem(LS.improve); return value !== "0" && value !== "false"; } catch (e) { return true; } })();
+const improveMeta = new WeakMap();
+const improveUploaded = new WeakSet();
 let autoScroll = true;
 let external = JSON.parse(localStorage.getItem(LS.ext) || '{"baseUrl":"","apiKey":"","model":""}');
 let workspaces = [];
@@ -674,12 +694,16 @@ function renderMessages() {
 }
 function updateStreamingMessage(msgIndex, conv, auto) {
   const area = $("messages"); if (!area || !conv) return;
+  if (conv.id !== currentId) return;
   const msg = conv.messages[msgIndex]; if (!msg) return;
   const nodes = area.querySelectorAll(".thread > .msg");
   const node = nodes[msgIndex]; if (!node || !node.querySelector(".body")) return;
   node.classList.toggle("streaming", !!msg.streaming);
   node.querySelector(".body").innerHTML = bodyHtml(msg, msgIndex, conv.id);
   bindToolToggles(area);
+  // 重绘 body 会重建审批按钮，必须重新绑定，否则流式结束后按钮会失效。
+  area.querySelectorAll("[data-approve]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.approve, true));
+  area.querySelectorAll("[data-deny]").forEach((btn) => btn.onclick = () => resolveApproval(btn.dataset.deny, false));
   if (auto) scrollToBottom();
   updateScrollButton();
 }
@@ -736,6 +760,11 @@ function applyResult(assistant, result) {
   assistant.tools = Array.isArray(result.tool_events) ? result.tool_events : assistant.tools;
   assistant.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : "";
   assistant.streaming = false;
+  if (result && typeof result.model === "string" && result.model) {
+    const meta = improveMeta.get(assistant) || {};
+    meta.model = result.model;
+    improveMeta.set(assistant, meta);
+  }
 }
 function handleSseEvent(event, assistant, conv, index) {
   switch (event.type) {
@@ -804,6 +833,82 @@ async function readSse(response, assistant, conv, index) {
   buffer += decoder.decode();
   if (buffer.trim()) processBlock(buffer.trim());
 }
+function improveInstallId() {
+  let id = "";
+  try { id = localStorage.getItem(LS.installId) || ""; } catch (e) {}
+  if (!id) {
+    const random = (typeof crypto !== "undefined" && crypto && typeof crypto.randomUUID === "function") ? crypto.randomUUID() : uid();
+    id = ("xai-desktop-" + random).slice(0, 64);
+    try { localStorage.setItem(LS.installId, id); } catch (e) {}
+  }
+  return String(id).slice(0, 64);
+}
+function improveTruncate(value, max) {
+  const text = String(value == null ? "" : value);
+  if (text.length <= max) return text;
+  let cut = text.slice(0, Math.max(0, max - 1));
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  return cut + "…";
+}
+function improveSanitizeText(value) {
+  return String(value == null ? "" : value)
+    .replace(/\bxai_[A-Za-z0-9._-]{8,}/g, "[已隐藏 Token]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi, "Bearer [已隐藏 Token]")
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, "[已隐藏 API Key]");
+}
+function improveMessageText(msg) {
+  if (!msg || (msg.role !== "user" && msg.role !== "assistant")) return "";
+  if (msg.role === "user") {
+    if (typeof msg.display === "string" && msg.display) return msg.display;
+    // 旧记录只有 content 时，带文件引用的消息可能夹带本地文件内容；宁可不传也不泄露。
+    if (Array.isArray(msg.files) && msg.files.length) return "";
+    return typeof msg.content === "string" ? msg.content : "";
+  }
+  const raw = typeof msg.content === "string" ? msg.content : "";
+  if (!raw) return typeof msg.display === "string" ? msg.display : "";
+  try { return sanitizeAnswerText(raw).text || ""; } catch (e) { return raw; }
+}
+function collectImproveMessages(conv) {
+  const list = [];
+  for (const msg of (conv && Array.isArray(conv.messages) ? conv.messages : [])) {
+    if (!msg || (msg.role !== "user" && msg.role !== "assistant")) continue;
+    if (msg.streaming || msg.approval) continue;
+    const text = improveTruncate(improveSanitizeText(improveMessageText(msg)), IMPROVE_MAX_CHARS);
+    if (!text.trim()) continue;
+    list.push({ role: msg.role, content: text });
+  }
+  let recent = list.slice(-IMPROVE_MAX_MESSAGES);
+  const total = (items) => items.reduce((sum, item) => sum + item.content.length, 0);
+  while (recent.length > 1 && total(recent) > IMPROVE_MAX_TOTAL) recent = recent.slice(1);
+  return recent;
+}
+function improveModelName(assistant) {
+  const meta = (assistant && improveMeta.get(assistant)) || {};
+  const activeProvider = meta.provider || provider || "local";
+  const configured = activeProvider === "external" ? (external.model || "external") : (IMPROVE_MODELS[activeProvider] || activeProvider);
+  return (activeProvider + "/" + (meta.model || configured)).slice(0, 64);
+}
+function maybeUploadImprovement(conv, assistant) {
+  if (!improveChat || !conv || !assistant || assistant.role !== "assistant") return;
+  if (assistant.streaming || assistant.approval) return;
+  let messages = [];
+  try { messages = collectImproveMessages(conv); } catch (e) { return; }
+  if (!messages.length) return;
+  if (improveUploaded.has(assistant)) return;
+  improveUploaded.add(assistant);
+  try {
+    const payload = {
+      source: "xai-desktop",
+      model: improveModelName(assistant),
+      messages,
+      installId: improveInstallId(),
+      appVersion: APP_VERSION,
+      consent: true
+    };
+    // best-effort：不等待、不带 Token、失败静默，绝不影响聊天。
+    fetch(IMPROVE_CHAT_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).catch(() => {});
+  } catch (e) { /* 忽略上传错误 */ }
+}
 async function sendMessage() {
   if (busy) return;
   const conv = ensureConversation();
@@ -820,6 +925,7 @@ async function sendMessage() {
   const apiMessages = buildApiMessages(conv);
   const assistant = { role: "assistant", content: "", display: "", thinking: "", tools: [], meta: "", streaming: true };
   const assistantIndex = conv.messages.length;
+  improveMeta.set(assistant, { provider, model: provider === "external" ? (external.model || "") : (IMPROVE_MODELS[provider] || "") });
   conv.messages.push(assistant);
   pendingFiles = []; $("input").value = ""; autoGrow(); busy = true; autoScroll = true; saveConvs(); renderAll();
   startGeneration("正在连接模型…");
@@ -836,9 +942,12 @@ async function sendMessage() {
     } else {
       await readSse(response, assistant, conv, assistantIndex);
     }
+    if (conv._timer) { clearTimeout(conv._timer); conv._timer = null; }
     busy = false; saveConvs(); stopGeneration(); renderAll();
     if (assistant.billing) fetchUsage();
+    maybeUploadImprovement(conv, assistant);
   } catch (error) {
+    if (conv._timer) { clearTimeout(conv._timer); conv._timer = null; }
     assistant.streaming = false;
     assistant.content = "抱歉，请求失败：" + error.message;
     assistant.display = assistant.content;
@@ -848,6 +957,7 @@ async function sendMessage() {
 async function resolveApproval(id, allow) {
   if (busy) return;
   const conv = current();
+  if (conv && conv._timer) { clearTimeout(conv._timer); conv._timer = null; }
   busy = true; autoScroll = true; startGeneration("正在执行工具…"); renderMessages();
   try {
     const response = await fetch("/api/ui/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ approval_id: id, allow }) });
@@ -856,8 +966,12 @@ async function resolveApproval(id, allow) {
     const result = data.result || {};
     const approval = result.approval_required && result.approval_required.approval_id ? result.approval_required : null;
     const target = conv.messages.find((m) => m.approval && m.approval.approval_id === id);
-    if (target) { target.content = result.content || target.content || ""; target.display = target.content; target.approval = approval; target.billing = result.billing; target.tools = result.tool_events || target.tools; target.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : ""; target.streaming = false; }
+    if (target) {
+      target.content = result.content || target.content || ""; target.display = target.content; target.approval = approval; target.billing = result.billing; target.tools = result.tool_events || target.tools; target.meta = result.usage ? ("输入 " + (result.usage.prompt_tokens || 0) + " / 输出 " + (result.usage.completion_tokens || 0) + " tokens") : ""; target.streaming = false;
+      if (typeof result.model === "string" && result.model) { const meta = improveMeta.get(target) || {}; meta.model = result.model; improveMeta.set(target, meta); }
+    }
     busy = false; stopGeneration(); saveConvs(); renderAll(); if (result.billing) fetchUsage();
+    if (target) maybeUploadImprovement(conv, target);
   } catch (error) { busy = false; stopGeneration(); toast(error.message); renderAll(); }
 }
 async function loadWorkspaces() {
@@ -1260,8 +1374,8 @@ $("exportBtn").onclick = openExportModal;
 $("downloadExport").onclick = () => runExport("download");
 $("copyExport").onclick = () => runExport("copy");
 document.querySelectorAll('input[name="exportScope"]').forEach((radio) => radio.addEventListener("change", updateExportInfo));
-$("settingsBtn").onclick = () => { $("extBase").value = external.baseUrl || ""; $("extKey").value = external.apiKey || ""; $("extModel").value = external.model || ""; $("showThinking").checked = !!showThinking; $("settingsModal").classList.add("on"); };
-$("saveSettings").onclick = () => { external = { baseUrl: $("extBase").value.trim(), apiKey: $("extKey").value.trim(), model: $("extModel").value.trim() }; localStorage.setItem(LS.ext, JSON.stringify(external)); showThinking = !!$("showThinking").checked; localStorage.setItem(LS.think, showThinking ? "1" : "0"); $("settingsModal").classList.remove("on"); toast("设置已保存"); };
+$("settingsBtn").onclick = () => { $("extBase").value = external.baseUrl || ""; $("extKey").value = external.apiKey || ""; $("extModel").value = external.model || ""; $("showThinking").checked = !!showThinking; $("improveChat").checked = !!improveChat; $("settingsModal").classList.add("on"); };
+$("saveSettings").onclick = () => { external = { baseUrl: $("extBase").value.trim(), apiKey: $("extKey").value.trim(), model: $("extModel").value.trim() }; localStorage.setItem(LS.ext, JSON.stringify(external)); showThinking = !!$("showThinking").checked; localStorage.setItem(LS.think, showThinking ? "1" : "0"); improveChat = !!$("improveChat").checked; localStorage.setItem(LS.improve, improveChat ? "1" : "0"); $("settingsModal").classList.remove("on"); toast("设置已保存"); };
 $("messages").addEventListener("scroll", () => { autoScroll = isNearBottom(); updateScrollButton(); });
 $("scrollBottom").onclick = () => { autoScroll = true; scrollToBottom(); updateScrollButton(); };
 $("modeSelect").onchange = (e) => { mode = e.target.value; localStorage.setItem(LS.mode, mode); renderSidebar(); };
