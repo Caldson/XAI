@@ -178,7 +178,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden
 
 <div class="modal" id="settingsModal"><div class="box">
   <h3>设置</h3>
-  <p class="desc">XAI Desktop 始终启用工具；本地与外部模型免费，云端模型按 VTX 计费。</p>
+  <p class="desc">XAI Desktop 始终启用工具；云端模型也会调用本机文件/命令工具（按权限档位执行与确认）。本地与外部模型免费，云端模型按 VTX 计费。</p>
   <div class="field"><label>外部模型 Base URL</label><input id="extBase" placeholder="https://api.deepseek.com/v1"></div>
   <div class="field"><label>外部模型 API Key</label><input id="extKey" type="password" placeholder="sk-..."></div>
   <div class="field"><label>外部模型名称</label><input id="extModel" placeholder="deepseek-chat"></div>
@@ -995,7 +995,6 @@ async function attachFile() {
   $("fileErr").classList.remove("on");
   const path = $("filePath").value.trim();
   if (!path) return;
-  if (provider === "cloud") { toast("云端模型不能读取本地文件；请用本地或外部模型"); $("fileModal").classList.remove("on"); return; }
   try {
     const res = await fetch("/api/ui/read-file", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, mode, workspaces }) });
     const data = await res.json().catch(() => ({}));

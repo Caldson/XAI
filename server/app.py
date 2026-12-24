@@ -29,12 +29,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR / "server"))
 from model_engine import LocalEngine  # noqa: E402
 from pricing import calculate, period_name  # noqa: E402
-from tools import ALLOWED_BY_MODE, APPROVAL_TOOLS, CLOUD_TOOL_SPECS, DEFAULT_WORKSPACE, GIT_TOOLS, LOCAL_TOOL_SPECS, MODE_CONFIRM_COMMAND, VALID_MODES, execute, normalize_tool_name  # noqa: E402
+from tools import ALLOWED_BY_MODE, APPROVAL_TOOLS, DEFAULT_WORKSPACE, GIT_TOOLS, LOCAL_TOOL_SPECS, MODE_CONFIRM_COMMAND, VALID_MODES, execute, normalize_tool_name  # noqa: E402
 
 XAI_CLOUD = os.environ.get("XAI_CLOUD_URL", "https://xai.caldson.us.ci")
 VTX_API = os.environ.get("VTX_API", "https://xsmmc.caldson.us.ci/api")
 MODEL_ID = "xring-ai1.0:0.8b"
-CLOUD_MODEL_ID = "xring-ai2.0:0.5b"
+CLOUD_MODEL_ID = os.environ.get("XAI_CLOUD_MODEL", "xring-ai2.0:0.5b")
 ENGINE = LocalEngine()
 PENDING: dict[str, dict] = {}
 WORKSPACE_FILE = BASE_DIR / "workspace" / ".xai_workspaces.json"
@@ -124,7 +124,13 @@ def call_openai(base_url: str, api_key: str, payload: dict) -> dict:
     return json.loads(body)
 
 
-def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, temperature: float, tools: bool) -> dict:
+def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, temperature: float, tool_specs: list[dict] | None = None) -> dict:
+    """Call XAI Cloud.
+
+    When tool_specs is provided we ask the Worker to return tool calls without
+    executing them (X-XAI-Client-Tools: 1), so XAI Desktop can run the user's
+    file/command tools locally under its own permission and approval rules.
+    """
     payload = {
         "model": model or MODEL_ID,
         "messages": messages,
@@ -132,10 +138,12 @@ def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, te
         "temperature": temperature,
         "stream": False,
     }
-    if tools:
-        payload["tools"] = CLOUD_TOOL_SPECS
+    if tool_specs:
+        payload["tools"] = tool_specs
         payload["tool_choice"] = "auto"
     headers = {"Content-Type": "application/json", "X-XAI-Channel": "chat"}
+    if tool_specs is not None:
+        headers["X-XAI-Client-Tools"] = "1"
     if token:
         headers["Authorization"] = f"Bearer {token}"
     status, body = simple_web_fetch(XAI_CLOUD.rstrip("/") + "/v1/chat/completions", headers, json.dumps(payload).encode("utf-8"), "POST")
@@ -145,6 +153,10 @@ def call_cloud(messages: list[dict], token: str, model: str, max_tokens: int, te
 
 
 KNOWN_TOOL_NAMES = {normalize_tool_name((tool.get("function") or {}).get("name", "")) for tool in LOCAL_TOOL_SPECS}
+TOOL_REQUIRED = {
+    normalize_tool_name((tool.get("function") or {}).get("name", "")): set(((tool.get("function") or {}).get("parameters") or {}).get("required") or [])
+    for tool in LOCAL_TOOL_SPECS
+}
 
 
 def tool_call_from_dict(data) -> tuple[str, dict] | None:
@@ -248,6 +260,34 @@ def extract_tool_call(text: str) -> tuple[str, dict] | None:
         if call:
             return call
     return parse_fenced_tool_call(text) or parse_loose_tool_call(text)
+
+
+CLOUD_XML_BLOCK_RE = re.compile(r"<tool_call>\s*([\s\S]*?)\s*</tool_call>", re.I)
+CLOUD_XML_FUNCTION_RE = re.compile(r"<function=([A-Za-z0-9_.-]+)>\s*([\s\S]*?)\s*</function>", re.I)
+CLOUD_XML_PARAM_RE = re.compile(r"<parameter=([A-Za-z0-9_.-]+)>\s*([\s\S]*?)\s*</parameter>", re.I)
+
+
+def strip_cloud_tool_markup(text: str) -> str:
+    """Remove Qwen-style XML tool markers some cloud models repeat in content."""
+    return CLOUD_XML_BLOCK_RE.sub("", str(text or "")).strip()
+
+
+def parse_cloud_xml_tool_calls(text: str) -> list[tuple[str, dict]]:
+    """Parse <tool_call><function=name><parameter=key>value ... blocks."""
+    calls: list[tuple[str, dict]] = []
+    for block in CLOUD_XML_BLOCK_RE.findall(str(text or "")):
+        if block.lstrip().startswith(("{", "[")):
+            extracted = extract_tool_call(block)
+            if extracted:
+                calls.append(extracted)
+                continue
+        for function in CLOUD_XML_FUNCTION_RE.finditer(block):
+            name = normalize_tool_name(function.group(1))
+            args: dict = {}
+            for parameter in CLOUD_XML_PARAM_RE.finditer(function.group(2)):
+                args[parameter.group(1)] = parameter.group(2).strip("\r\n")
+            calls.append((name, args))
+    return calls
 
 
 def humanize_json_reply(text: str) -> str:
@@ -374,6 +414,7 @@ def strip_tool_call_blocks(text: str) -> str:
 
 def clean_output(text: str) -> str:
     raw = re.sub(r"<think>[\s\S]*?</think>", "", str(text or ""), flags=re.I)
+    raw = strip_cloud_tool_markup(raw)
     raw = strip_tool_call_blocks(raw)
     return humanize_json_reply(clean_degenerate_output(raw))
 
@@ -383,6 +424,9 @@ def summarize_tool_events(events: list[dict]) -> str:
     chunks: list[str] = []
     for event in events or []:
         tool = event.get("tool")
+        if event.get("error") or event.get("status") == "error":
+            chunks.append("工具错误：" + str(event.get("error") or "执行失败"))
+            continue
         if tool == "file-read" and event.get("content"):
             chunks.append(str(event["content"]))
         elif tool == "run-command" and event.get("output"):
@@ -401,8 +445,6 @@ def summarize_tool_events(events: list[dict]) -> str:
         elif tool == "web-search" and isinstance(event.get("results"), list):
             lines = [f"- {item.get('title', '')} {item.get('url', '')}" for item in event["results"][:6] if isinstance(item, dict)]
             chunks.append("搜索结果：\n" + "\n".join(lines))
-        elif event.get("error"):
-            chunks.append("工具错误：" + str(event["error"]))
     return "\n\n".join(chunk for chunk in chunks if chunk).strip()
 
 
@@ -484,11 +526,14 @@ def make_tool_event(tool: str, args: dict, result, status: str = "ok") -> dict:
     return event
 
 
-def _tool_prompt(ctx: dict) -> str:
+def _tool_prompt(ctx: dict, model_id: str = "xring-ai1.0:0.8b") -> str:
     mode = ctx["mode"]
     allowed = sorted(ALLOWED_BY_MODE.get(mode, []))
     confirm = "；运行命令和 git 操作需要用户确认" if mode in MODE_CONFIRM_COMMAND else ""
-    return TOOL_PROMPT + "\n当前权限模式：" + mode + "。可用工具：" + "、".join(allowed) + confirm + "。工作区：" + "；".join(ctx["workspaces"]) + "。只读模式下不要尝试写文件或运行命令。"
+    prompt = TOOL_PROMPT
+    if model_id and model_id not in prompt:
+        prompt = prompt.replace("xring-ai1.0:0.8b", model_id)
+    return prompt + "\n当前权限模式：" + mode + "。可用工具：" + "、".join(allowed) + confirm + "。工作区：" + "；".join(ctx["workspaces"]) + "。只读模式下不要尝试写文件或运行命令。"
 
 
 def _request_approval(state: dict, description: str) -> dict:
@@ -745,6 +790,21 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
         chat_meta = state.get("chat") or {"kind": "local"}
         chat_fn = _ollama_chat_fn(chat_meta["base_url"], chat_meta["model"]) if chat_meta.get("kind") == "ollama" else None
         return _local_step(working, ctx, state["max_tokens"], state["temperature"], state["round"], state["usage"], events, chat_fn=chat_fn, chat_meta=chat_meta)
+    if kind == "cloud":
+        working = list(state["working"])
+        for call in state.get("calls") or []:
+            name = normalize_tool_name(call.get("name", ""))
+            args = call.get("args") if isinstance(call.get("args"), dict) else {}
+            if allow:
+                result = execute(name, args, {**ctx, "approved": True})
+                event = make_tool_event(name, args, result)
+            else:
+                result = denied_result
+                event = make_tool_event(name, args, None, "denied")
+                event["error"] = "用户拒绝执行"
+            events.append(event)
+            working.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
+        return _cloud_step(working, ctx, state.get("token") or "", state["max_tokens"], state["temperature"], state.get("round", 0), state["usage"], events, billing=state.get("billing"))
     working = state["working"]
     for call in state["calls"]:
         fn = call.get("function") or {}
@@ -765,18 +825,223 @@ def resume_pending(approval_id: str, allow: bool) -> dict:
     return _external_step(working, ctx, state["base_url"], state["api_key"], state["model"], state["max_tokens"], state["temperature"], state["round"], state["usage"], state.get("use_tools", True), events)
 
 
-def ui_cloud_result(messages: list[dict], token: str, ctx: dict, max_tokens: int, temperature: float) -> dict:
-    cloud = call_cloud(messages, token, CLOUD_MODEL_ID, max_tokens, temperature, True)
-    choice = (cloud.get("choices") or [{}])[0].get("message") or {}
-    thinking = choice.get("reasoning_content") or choice.get("reasoning") or ""
+CLOUD_MAX_TOOL_ROUNDS = 4
+
+
+def _merge_cloud_billing(acc: dict | None, item) -> dict | None:
+    if not isinstance(item, dict) or not item:
+        return acc
+    if acc is None:
+        merged = dict(item)
+        merged["rounds"] = 1
+        return merged
+    merged = dict(acc)
+    merged["rounds"] = int(acc.get("rounds") or 1) + 1
+    for key in ("input_cost", "output_cost", "total"):
+        merged[key] = round(float(acc.get(key) or 0) + float(item.get(key) or 0), 6)
+    merged["charge_cents"] = int(acc.get("charge_cents") or 0) + int(item.get("charge_cents") or 0)
+    merged["charge"] = f"{merged['charge_cents'] / 100:.2f}"
+    merged["free"] = bool(acc.get("free")) and bool(item.get("free"))
+    merged["billed"] = bool(acc.get("billed")) or bool(item.get("billed"))
+    merged["skipped"] = bool(acc.get("skipped")) and bool(item.get("skipped"))
+    if item.get("error") and not merged.get("error"):
+        merged["error"] = item["error"]
+    if item.get("description"):
+        merged["description"] = item["description"]
+    return merged
+
+
+def _cloud_tool_invalid_reason(name: str, args: dict) -> str:
+    missing = [key for key in sorted(TOOL_REQUIRED.get(name, set())) if key not in args]
+    if missing:
+        return "缺少必填参数：" + "、".join(missing)
+    return ""
+
+
+def _cloud_normalize_calls(message: dict, round_index: int) -> list[dict]:
+    """Collect tool calls from native tool_calls, XML markers, or JSON fallback."""
+    calls: list[dict] = []
+    raw_calls = message.get("tool_calls")
+    if isinstance(raw_calls, list):
+        for index, call in enumerate(raw_calls):
+            if not isinstance(call, dict):
+                continue
+            function = call.get("function") or {}
+            name = normalize_tool_name(str(function.get("name") or ""))
+            if not name:
+                continue
+            raw_args = function.get("arguments")
+            args: object = raw_args
+            invalid = ""
+            if isinstance(raw_args, str):
+                if raw_args.strip():
+                    try:
+                        args = json.loads(raw_args)
+                    except Exception:
+                        args = {}
+                        invalid = "参数 JSON 不完整（可能是输出被截断）"
+                else:
+                    args = {}
+            elif isinstance(raw_args, dict):
+                args = raw_args
+            elif raw_args is None:
+                args = {}
+            else:
+                args = {}
+                invalid = "参数格式不可用"
+            if not isinstance(args, dict):
+                args = {}
+                invalid = invalid or "参数不是 JSON 对象"
+            if not invalid:
+                invalid = _cloud_tool_invalid_reason(name, args)
+            entry = {"id": str(call.get("id") or f"cloud_{round_index}_{index}"), "name": name, "args": args}
+            if invalid:
+                entry["invalid"] = invalid
+            calls.append(entry)
+    if calls:
+        return calls
+
+    content = message.get("content") or ""
+    for name, args in parse_cloud_xml_tool_calls(content):
+        normalized = normalize_tool_name(name)
+        call_args = args if isinstance(args, dict) else {}
+        entry = {"id": f"cloud_{round_index}_{len(calls)}", "name": normalized, "args": call_args}
+        invalid = _cloud_tool_invalid_reason(normalized, call_args)
+        if invalid:
+            entry["invalid"] = invalid
+        calls.append(entry)
+    if calls:
+        return calls
+
+    extracted = extract_tool_call(content)
+    if extracted:
+        name, args = extracted
+        normalized = normalize_tool_name(name)
+        call_args = args if isinstance(args, dict) else {}
+        entry = {"id": f"cloud_{round_index}_0", "name": normalized, "args": call_args}
+        invalid = _cloud_tool_invalid_reason(normalized, call_args)
+        if invalid:
+            entry["invalid"] = invalid
+        calls.append(entry)
+    return calls
+
+
+def _cloud_failure_note(events: list[dict]) -> str:
+    errors: list[str] = []
+    for event in events or []:
+        if event.get("status") == "error" or event.get("error"):
+            text = str(event.get("error") or "工具执行失败")
+            if text not in errors:
+                errors.append(text)
+    if not errors:
+        return ""
+    return "⚠️ 工具执行失败：" + "；".join(error[:180] for error in errors[-2:])
+
+
+def _cloud_assistant_message(content: str, calls: list[dict]) -> dict:
     return {
-        "content": choice.get("content") or "",
-        "tool_calls": choice.get("tool_calls") or [],
-        "usage": cloud.get("usage") or {},
-        "billing": cloud.get("xai_billing"),
-        "tool_events": cloud.get("xai_tool_events") or [],
-        "thinking": str(thinking or ""),
+        "role": "assistant",
+        "content": content,
+        "tool_calls": [
+            {
+                "id": call["id"],
+                "type": "function",
+                "function": {"name": call["name"], "arguments": json.dumps(call.get("args") or {}, ensure_ascii=False)},
+            }
+            for call in calls
+        ],
     }
+
+
+def _cloud_step(working: list[dict], ctx: dict, token: str, max_tokens: int, temperature: float, start_round: int = 0, usage: dict | None = None, events: list[dict] | None = None, on_tool=None, billing: dict | None = None) -> dict:
+    """Run the cloud model with local tools.
+
+    The XAI Worker returns tool_calls (X-XAI-Client-Tools) and this server
+    executes them with the same permission modes, approvals and workspace
+    restrictions as local/Ollama modes, then sends the results back.
+    """
+    all_usage = usage or {"prompt_tokens": 0, "completion_tokens": 0}
+    events = list(events or [])
+    billing_acc = billing
+    last_signature = None
+
+    for round_index in range(start_round, CLOUD_MAX_TOOL_ROUNDS + 1):
+        cloud = call_cloud(working, token, CLOUD_MODEL_ID, max_tokens, temperature, LOCAL_TOOL_SPECS)
+        choice = (cloud.get("choices") or [{}])[0]
+        message = choice.get("message") or {}
+        step_usage = cloud.get("usage") or {}
+        all_usage["prompt_tokens"] += int(step_usage.get("prompt_tokens") or 0)
+        all_usage["completion_tokens"] += int(step_usage.get("completion_tokens") or 0)
+        billing_acc = _merge_cloud_billing(billing_acc, cloud.get("xai_billing"))
+
+        raw_content = message.get("content") or ""
+        content = clean_output(raw_content)
+        calls = _cloud_normalize_calls(message, round_index)
+        if not calls or round_index >= CLOUD_MAX_TOOL_ROUNDS:
+            if not content and events:
+                content = summarize_tool_events(events)
+            note = _cloud_failure_note(events)
+            if note and note not in content:
+                content = (content + "\n\n" if content else "") + note
+            return {"content": content, "tool_calls": [], "usage": all_usage, "tool_events": events, "billing": billing_acc, "model": CLOUD_MODEL_ID}
+
+        signature = json.dumps([[call["name"], call["args"]] for call in calls], ensure_ascii=False, sort_keys=True, default=str)
+        if signature == last_signature:
+            fallback = summarize_tool_events(events)
+            return {"content": fallback or content or "工具已执行，请查看上方结果。", "tool_calls": [], "usage": all_usage, "tool_events": events, "billing": billing_acc, "model": CLOUD_MODEL_ID}
+        last_signature = signature
+
+        assistant_message = _cloud_assistant_message(content, calls)
+        if any(call.get("invalid") for call in calls):
+            working = working + [assistant_message]
+            for call in calls:
+                reason = call.get("invalid") or "同一轮里有工具调用参数不可用，本轮未执行任何工具"
+                if call.get("invalid"):
+                    message = reason + "。请修正后重试；写大文件请分多次用 file-write 的 append 模式写入。"
+                else:
+                    message = "同一轮里有工具调用参数不可用，本轮未执行任何工具，请修正后重试。"
+                result = json.dumps({"error": message, "ok": False}, ensure_ascii=False)
+                event = make_tool_event(call["name"], call["args"], result)
+                events.append(event)
+                if on_tool:
+                    on_tool(event)
+                working.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+            continue
+
+        needs_approval = any(call["name"] in APPROVAL_TOOLS for call in calls)
+        if needs_approval and ctx["mode"] in MODE_CONFIRM_COMMAND and not ctx.get("approved"):
+            pending = [make_tool_event(call["name"], call["args"], None, "pending") for call in calls]
+            if on_tool:
+                for event in pending:
+                    on_tool(event)
+            descriptions = [_approval_summary(call["name"], call["args"]) for call in calls if call["name"] in APPROVAL_TOOLS]
+            state = {
+                "kind": "cloud",
+                "working": working + [assistant_message],
+                "calls": calls,
+                "round": round_index + 1,
+                "usage": all_usage,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+                "ctx": ctx,
+                "token": token,
+                "events": events,
+                "billing": billing_acc,
+            }
+            approval = _request_approval(state, "；".join(descriptions))
+            return {"content": "", "tool_calls": [], "usage": all_usage, "approval_required": approval, "tool_events": events + pending, "billing": billing_acc, "model": CLOUD_MODEL_ID}
+
+        working = working + [assistant_message]
+        for call in calls:
+            result = execute(call["name"], call["args"], ctx)
+            event = make_tool_event(call["name"], call["args"], result)
+            events.append(event)
+            if on_tool:
+                on_tool(event)
+            working.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+
+    fallback = summarize_tool_events(events)
+    return {"content": fallback, "tool_calls": [], "usage": all_usage, "tool_events": events, "billing": billing_acc, "model": CLOUD_MODEL_ID}
 
 
 def _pseudo_stream(emit, text: str, chunk_size: int = 8, delay: float = 0.012) -> None:
@@ -983,7 +1248,8 @@ class Handler(BaseHTTPRequestHandler):
             model = str(body.get("ollamaModel") or "xring-ai1.0:0.8b")
             return ollama_chat(base_url, model, messages, ctx, max_tokens, temperature, think=bool(body.get("think")), on_delta=on_delta, on_tool=on_tool)
         if provider == "cloud":
-            return ui_cloud_result(messages, token, ctx, max_tokens, temperature)
+            system_messages = _with_system_prompt(messages, _tool_prompt(ctx, CLOUD_MODEL_ID))
+            return _cloud_step(system_messages, ctx, token, max_tokens, temperature, on_tool=on_tool)
         return openai_external(str(body.get("baseUrl") or ""), str(body.get("apiKey") or ""), str(body.get("model") or "gpt-4o-mini"), messages, ctx, max_tokens, temperature)
 
     def _ui_chat(self, body: dict):
@@ -1073,6 +1339,9 @@ class Handler(BaseHTTPRequestHandler):
                         time.sleep(0.01)
                 if result.get("content"):
                     _pseudo_stream(emit, str(result["content"]))
+            if provider == "external":
+                # Cloud emits tool events live through on_tool; external tools
+                # are still executed in a single batch before streaming.
                 for event in result.get("tool_events") or []:
                     emit({"type": "tool", "event": event})
             if result.get("approval_required"):

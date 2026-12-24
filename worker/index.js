@@ -614,13 +614,21 @@ async function handleOpenAI(request, env) {
   const sentMessages = prepareMessages(body.messages, context, modelId);
   const tools = Array.isArray(body.tools) && body.tools.length ? body.tools : (env.XAI_TOOLS_DEFAULT !== "false" ? TOOL_SPECS : []);
   const options = { model: modelId, max_tokens: Number(body.max_tokens || body.max_completion_tokens || 512), temperature: Number(body.temperature ?? 0.7), tools };
+  // XAI Desktop (and other local agents) can ask the Worker to return tool
+  // calls instead of executing them in the cloud. The caller then runs the
+  // user's local tools under its own permission/approval rules and sends the
+  // results back. This header is deliberately opt-in: normal API clients keep
+  // the Worker's built-in web-search/web-fetch loop.
+  const clientTools = String(request.headers.get("x-xai-client-tools") || "") === "1";
   let result;
   try {
-    result = await openAiToolLoop(env, sentMessages, options);
+    result = clientTools ? await upstreamChat(env, sentMessages, options) : await openAiToolLoop(env, sentMessages, options);
   } catch (error) {
     return json({ error: { message: String(error.message || error), type: "upstream_error" } }, 502);
   }
-  const content = result.choices && result.choices[0] && result.choices[0].message ? (result.choices[0].message.content || "") : "";
+  const responseMessage = (result.choices && result.choices[0] && result.choices[0].message) || {};
+  const content = responseMessage.content || "";
+  const toolCalls = Array.isArray(responseMessage.tool_calls) ? responseMessage.tool_calls : [];
   const usage = result.usage || {};
   const pricing = priceUsage(messageChars(body.messages), String(content).length, Number(usage.prompt_tokens) || 0, Number(usage.completion_tokens) || 0, Number(usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0, isPeak(), freeChat, modelId, serviceAccount);
   let billingResult = null;
@@ -647,7 +655,7 @@ async function handleOpenAI(request, env) {
   }
   return json({
     id: "chatcmpl-" + crypto.randomUUID(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: modelId,
-    choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+    choices: [{ index: 0, message: { role: "assistant", content, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }, finish_reason: toolCalls.length ? "tool_calls" : "stop" }],
     usage: { prompt_tokens: Number(usage.prompt_tokens) || 0, completion_tokens: Number(usage.completion_tokens) || 0, total_tokens: (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0) },
     xai_billing: billing,
     xai_backend: result.xai_backend || "",
